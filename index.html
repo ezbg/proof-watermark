@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Filigrane de preuves</title>
-<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures, directement dans le navigateur.">
+<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures et masque les infos privées, directement dans le navigateur.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#17181b;--up:#212327;--ink:#f4f4f5;--soft:#a3a6ad;--line:#2c2e33}
@@ -48,7 +48,8 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 <main class="view" aria-label="Aperçu">
 <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'image avec son filigrane"></canvas></div>
 <div class="tools" role="toolbar" aria-label="Outils">
-<button id="t-hide" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M10 6.2A9 9 0 0 1 21 12a13 13 0 0 1-2.3 3M6.5 7.500A13 13 0 0 0 3 12a9.500 9.500 0 0 0 13 4.800"/></svg>Cacher</button>
+<button id="t-scan" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 10h8M8 14h5"/></svg>Détecter</button>
+<button id="t-hide" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M10 6.2A9 9 0 0 1 21 12a13 13 0 0 1-2.3 3M6.5 7.500A13 13 0 0 0 3 12a9.500 9.500 0 0 0 13 4.800"/></svg>Masquer</button>
 <button id="t-boost" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>Renforcer</button>
 <button id="cmp" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 6h5v12H4zM15 6h5v12h-5z"/></svg>Original</button>
 <button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg>Annuler</button>
@@ -70,11 +71,17 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .chk input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:#fff;transition:transform .15s}
 .chk input:checked{background:#2f9e5b}.chk input:checked::after{transform:translateX(18px)}
 .note{margin:auto 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+#found[hidden]{display:none}#flist{display:grid;gap:4px;max-height:264px;overflow-y:auto;margin-bottom:10px;padding:3px}
+#flist button{justify-content:flex-start;padding:0 12px;font-weight:400;text-align:left}#flist b{flex:none;width:68px;font-weight:500;color:var(--soft)}
+#flist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}#flist button[aria-pressed=true]{background:#2a4a38}#flist button[aria-pressed=true] span{text-decoration:line-through}
+#fall{width:100%}
 @media(max-width:860px){.set{border-left:0;border-top:1px solid var(--line)}}
 </style>
 <aside class="set" aria-label="Réglages">
+<div id="found" hidden><span class="lab" id="fcount"></span><div id="flist"></div><button id="fall" class="go">Tout masquer</button><p class="hint">Clique aussi sur n'importe quel mot encadré dans l'image. Relis toujours : la détection peut rater une info.</p></div>
 <div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
 <div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
+<div><span class="lab">Style de masquage</span><div class="seg" id="mask"><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
 <div><span class="lab">Force</span><div class="seg" id="force"><button data-v="0">Léger</button><button data-v="1">Fort</button><button data-v="2">Maximum</button></div><p class="hint" id="fh"></p></div>
 <div><span class="lab">Couleur</span><div class="sw" id="color"></div></div>
 <div><span class="lab">Format</span><div class="seg" id="fmt"><button data-v="png">PNG</button><button data-v="jpg">JPG</button></div></div>
@@ -90,7 +97,7 @@ const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
 const HINT=['Lecture très facile, mais plus simple à retoucher.','Bon équilibre pour une capture d\'écran.','Couvre beaucoup. À utiliser si la preuve reste lisible.'];
 const LV=[{s:.025,gy:3,p:.26,l:.14},{s:.03,gy:2.2,p:.36,l:.22},{s:.036,gy:1.7,p:.5,l:.34}];
 const MAX=2000,KEY='filigrane-v2';
-let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true};
+let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'blur'};
 try{const a=JSON.parse(localStorage.getItem('filigrane-v1')||'{}');delete a.color;o={...o,...a,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
 let cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
@@ -110,13 +117,30 @@ function warper(R,S){
     for(let j=0;j<H;j+=2)y.drawImage(a,0,j,W,2,v(j),j,W,2);
     return b};
 }
+// Masque une zone. Un vrai flou ou une vraie mosaïque garde une trace du texte et peut être inversé :
+// ici le motif est tiré au hasard, seules deux couleurs moyennes (fond et texte) viennent de l'image.
+function veil(g,r,W,H,S){
+  const x=Math.floor(r.x*W),y=Math.floor(r.y*H),w=Math.max(1,Math.min(W,Math.ceil((r.x+r.w)*W))-x),h=Math.max(1,Math.min(H,Math.ceil((r.y+r.h)*H))-y);
+  if(r.s==='black'){g.fillStyle='#0b0c0d';g.fillRect(x,y,w,h);return}
+  const d=g.getImageData(x,y,w,h).data,R=rng(r.k),bg=[0,0,0],fg=[0,0,0];let nb=0,nf=0;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(!i||!j||i===w-1||j===h-1){const q=(j*w+i)*4;for(let c=0;c<3;c++)bg[c]+=d[q+c];nb++}
+  for(let c=0;c<3;c++)bg[c]/=nb;
+  for(let q=0;q<d.length;q+=4)if(Math.abs(d[q]-bg[0])+Math.abs(d[q+1]-bg[1])+Math.abs(d[q+2]-bg[2])>120){for(let c=0;c<3;c++)fg[c]+=d[q+c];nf++}
+  const far=bg[0]+bg[1]+bg[2]>380?40:215;for(let c=0;c<3;c++)fg[c]=nf?fg[c]/nf:far;
+  const cell=Math.max(4,Math.min(h/4,S*.016)),nx=Math.max(2,Math.ceil(w/cell)),ny=Math.max(3,Math.ceil(h/cell)),m=mk(nx,ny),mx=m.getContext('2d'),I=mx.createImageData(nx,ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const band=Math.sin(Math.PI*(j+.5)/ny),t=band*(r.s==='blur'?.3+R()*.35:.08+R()*.72),q=(j*nx+i)*4;
+    for(let c=0;c<3;c++)I.data[q+c]=bg[c]+(fg[c]-bg[c])*t;I.data[q+3]=255}
+  mx.putImageData(I,0,0);
+  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=`rgb(${bg.map(Math.round)})`;g.fillRect(x,y,w,h);
+  g.imageSmoothingEnabled=r.s==='blur';g.drawImage(m,x,y,w,h);g.restore();
+}
 function render(it){
   const {img,seed,id,hide,boost}=it,k=Math.min(1,MAX/Math.max(img.width,img.height));
   const W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k)),S=Math.sqrt(W*H),R=rng(seed),L=LV[o.force];
   const base=mk(W,H),g=base.getContext('2d',{willReadFrequently:true});
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(img,0,0,W,H);
-  // Masquage opaque : un flou ou une pixelisation pourraient être devinés
-  g.fillStyle='#0b0c0d';for(const r of hide)g.fillRect(r.x*W,r.y*H,r.w*W,r.h*H);
+  for(const r of hide)veil(g,r,W,H,S);
 
   // Copie très basse définition : c'est elle qui remplace les pixels sous les lettres
   const cell=Math.max(8,S*.022),lo=mk(W/cell,H/cell),lg=lo.getContext('2d');
@@ -178,20 +202,23 @@ function render(it){
 
 function draw(){
   const it=items[cur],cv=$('cv');
-  for(const b of ['save','zip','undo','del','seed','cmp','t-hide','t-boost'])$(b).disabled=!it;
+  for(const b of ['save','zip','undo','del','seed','cmp','t-scan','t-hide','t-boost'])$(b).disabled=!it;
   if(cmp){cmp=false;$('cmp').setAttribute('aria-pressed',false)}
   if(!it){cv.width=cv.height=1;shown=null;say('Dépose une image, colle une capture avec Ctrl+V, ou utilise le bouton.');return}
-  shown=render(it);paint();$('undo').disabled=!it.log.length;
+  shown=render(it);paint();$('undo').disabled=!it.log.length;found();
 }
 function paint(){
   const cv=$('cv'),x=cv.getContext('2d');if(!shown)return;cv.width=shown.width;cv.height=shown.height;x.drawImage(cmp?items[cur].img:shown,0,0,cv.width,cv.height);
+  const bs=tool==='scan'&&items[cur]?.boxes;
+  if(bs)for(const b of bs){const on=isOn(items[cur],b),X=b.x*cv.width,Y=b.y*cv.height,w=b.w*cv.width,h=b.h*cv.height,u=cv.width/Math.max(300,cv.clientWidth);
+    x.beginPath();x.roundRect(X,Y,w,h,4*u);if(b.kind&&!on){x.fillStyle='#ffd40040';x.fill()}x.lineWidth=(b.kind?2.5:1)*u;x.strokeStyle=on?'#1f9d55':b.kind?'#e09a00':'#5b85d680';x.stroke()}
   if(drag){const r=box(drag);x.fillStyle=tool==='hide'?'#000b':'#e8251a66';x.fillRect(r.x*cv.width,r.y*cv.height,r.w*cv.width,r.h*cv.height)}
 }
 let raf=0;const later=()=>{clearTimeout(raf);raf=setTimeout(draw,120)};
 const box=d=>({x:Math.min(d.a,d.c),y:Math.min(d.b,d.d),w:Math.abs(d.a-d.c),h:Math.abs(d.b-d.d)});
 function thumbs(){
   $('list').replaceChildren(...items.map((it,i)=>{const b=document.createElement('button'),c=mk(152,152),k=Math.max(152/it.img.width,152/it.img.height);
-    c.getContext('2d').drawImage(it.img,0,0,it.img.width*k,it.img.height*k);b.append(c);b.title=it.name;b.setAttribute('aria-label',it.name);b.setAttribute('aria-current',i===cur);b.onclick=()=>{cur=i;thumbs();draw();info()};return b}));
+    c.getContext('2d').drawImage(it.img,0,0,it.img.width*k,it.img.height*k);b.append(c);b.title=it.name;b.setAttribute('aria-label',it.name);b.setAttribute('aria-current',i===cur);b.onclick=()=>{cur=i;thumbs();draw();info();if(tool==='scan')scan(items[cur])};return b}));
 }
 const info=()=>{const it=items[cur];if(it)say(it.demo?'Image d\'exemple fictive. Ajoute les tiennes pour la remplacer.':`${it.name} : numéro ${it.id}`)};
 const item=(img,name,demo)=>({img,name,demo,seed:newSeed(),id:newId(),hide:[],boost:[],log:[]});
@@ -201,7 +228,7 @@ async function add(files){
     if(!f.type.startsWith('image/')){bad++;continue}
     try{const bm=await createImageBitmap(f),k=Math.min(1,MAX/Math.max(bm.width,bm.height)),c=mk(bm.width*k,bm.height*k),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close();ok.push(item(c,f.name||'capture'))}catch{bad++}
   }
-  if(ok.length){items=items.filter(i=>!i.demo);cur=items.length;items.push(...ok);thumbs();draw();info()}
+  if(ok.length){items=items.filter(i=>!i.demo);cur=items.length;items.push(...ok);thumbs();draw();info();if(tool==='scan')scan(items[cur])}
   if(bad)say(`${bad} fichier(s) illisible(s) : utilise du PNG, JPG ou WebP.`);
 }
 function demo(){
@@ -212,6 +239,103 @@ function demo(){
   T('Casque audio',360,285,'#111',36,600);T('Coloris noir, quantité 1',360,335,'#6b727c',28);
   [['Numéro','EX-000123'],['Prix affiché','129,00 €'],['Prix payé','89,00 €']].forEach(([a,b],i)=>{const y=490+i*100;x.fillStyle='#e6e9ed';x.fillRect(150,y-62,980,2);T(a,150,y,'#6b727c',30);T(b,1130,y,'#111',34,600,'right')});
   return item(c,'exemple',true);
+}
+
+// ---------- Détection de texte (OCR) ----------
+const CDN='https://cdn.jsdelivr.net/npm/',script=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();ko(Error('chargement '+src))};document.head.append(e)});
+const limit=(p,s)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(Error('délai dépassé')),s*1e3))]);
+let engine=null,prog=()=>{};
+function ocr(){
+  return engine??=(async()=>{
+    await Promise.all([window.Tesseract||script(CDN+'tesseract.js@5.1.1/dist/tesseract.min.js'),window.OCR_FRA||script('ocr-fra.js')]);
+    // Le worker reçoit le modèle français déjà chargé : aucune requête réseau avec du contenu de l'image
+    const boot=`const D='${window.OCR_FRA}',F=self.fetch;self.fetch=(u,o)=>String(u).endsWith('/fra.traineddata')?Promise.resolve(new Response(Uint8Array.from(atob(D),c=>c.charCodeAt(0)))):F(u,o);importScripts('${CDN}tesseract.js@5.1.1/dist/worker.min.js');`;
+    const workerPath=URL.createObjectURL(new Blob([boot],{type:'text/javascript'}));
+    const w=await limit(Tesseract.createWorker('fra',1,{workerPath,workerBlobURL:false,corePath:CDN+'tesseract.js-core@5.1.1',langPath:'https://local.invalid',gzip:false,cacheMethod:'none',logger:m=>{if(m.status==='recognizing text')prog(m.progress)}}),90);
+    await w.setParameters({tessedit_pageseg_mode:'11'}); // texte dispersé : adapté aux captures d'écran
+    return w;
+  })().catch(e=>{engine=null;throw e});
+}
+// Règles appliquées à chaque ligne. Le groupe 1, s'il existe, est la partie à masquer.
+const NAME="((?:\\p{Lu}[\\p{L}'’.\\-]*)(?: (?:\\p{Lu}[\\p{L}'’.\\-]*)){0,3})",SEP='[ :,]*';
+const RULES=[
+  ['Mail',/\S+ ?[@©] ?[\w-]+(?:[.,] ?[\w-]+)+|\S*@\S+/gu],
+  ['Lien',/(?:https?:\/\/|www\.)\S+/giu],
+  ['IBAN',/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/gu],
+  ['Carte',/(?<![\d])(?:\d{4}[ -]?){3}\d{4}\b|[*•·xX]{2,}[ *•·xX]*\d{4}\b/gu],
+  ['Tél.',/(?:\+ ?\d{1,3} ?(?:\(0\) ?)?|\b0)\d(?:[ .\-]?\d{2}){4}\b/gu],
+  ['IP',/\b\d{1,3}(?:\.\d{1,3}){3}\b/gu],
+  ['Adresse',/\b\d{1,4} ?(?:bis|ter)?,? (?:rue|avenue|av\.?|bd|boulevard|chemin|impasse|all[ée]e|place|route|quai|cours|square|r[ée]sidence)\b[^|]*?(?=   |$)/giu],
+  ['Adresse',/\b\d{1,5} (?:[\p{L}'.]+ ){1,3}(?:street|st|road|rd|avenue|ave|lane|drive|dr)\b\.?/giu],
+  ['Adresse',/\b\d{5} \p{Lu}[\p{L}'’\-]{2,}(?: [\p{L}'’\-]+)*/gu],
+  ['Nom',new RegExp("(?:^| )(?:M\\.|Mr\\.?|Mme|Mlle|Mrs\\.?|Ms\\.?|[Bb]onjour|[Hh]ello|[Hh]i|[Dd]ear|[Mm]erci)"+SEP+NAME,'gu')],
+  ['ID',/(?:^| )[#(]?((?=(?:[^ ]*\d){4})(?!\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}\b)(?!\d+(?: ?\d{3})*[.,]\d{2}\b)[\p{L}\d][\p{L}\d_\-]{5,})/gu],
+];
+// Libellés dont la valeur est à droite, ou juste en dessous
+const LABEL=[
+  ['Nom',/(?:^|   )((?:pr[ée]nom|nom)(?: (?:et pr[ée]nom|complet|du client|de famille))?|destinataire|exp[ée]diteur|client|titulaire|livr[ée]r? [àa]|factur[ée]r? [àa]|(?:full |first |last )?name|customer|recipient|ship to|bill to)(?= |:|$)/iu],
+  ['Pseudo',/(?:^|   )(pseudo|identifiant|utilisateur|username|user|login)(?= |:|$)/iu],
+  ['ID',/(?:^|   )((?:num[ée]ro|n°|r[ée]f[ée]rence|r[ée]f\.?|id)(?: (?:de |du |d')?\p{L}+)?|(?:order|tracking)(?: (?:id|number|no\.?))?)(?= |:|$)/iu],
+];
+// Regroupe les mots en lignes d'après leur position, puis marque ceux qui ressemblent à une info privée
+function analyse(words){
+  const rows=[];
+  for(const w of [...words].sort((a,b)=>a.y+a.h/2-b.y-b.h/2)){
+    const c=w.y+w.h/2,row=rows.find(r=>Math.abs(r.c-c)<Math.max(r.h,w.h)*.45);
+    if(row){row.w.push(w);row.c=row.w.reduce((s,v)=>s+v.y+v.h/2,0)/row.w.length;row.h=Math.max(row.h,w.h)}else rows.push({c,h:w.h,w:[w]});
+  }
+  rows.sort((a,b)=>a.c-b.c);
+  const used=new Set(),out=[];
+  const mark=(kind,ws)=>{ws=ws.filter(w=>!used.has(w));if(!ws.length)return;ws.forEach(w=>used.add(w));
+    const x=Math.min(...ws.map(w=>w.x)),y=Math.min(...ws.map(w=>w.y));out.push({kind,text:ws.map(w=>w.t).join(' '),x,y,w:Math.max(...ws.map(w=>w.x+w.w))-x,h:Math.max(...ws.map(w=>w.y+w.h))-y})};
+  for(const r of rows){
+    r.w.sort((a,b)=>a.x-b.x);r.s='';
+    r.w.forEach((w,i)=>{const p=r.w[i-1];if(p)r.s+=w.x-p.x-p.w>r.h*1.3?'   ':' ';w.a=r.s.length;r.s+=w.t;w.b=r.s.length});
+  }
+  const span=(r,a,b)=>r.w.filter(w=>w.b>a&&w.a<b);
+  for(const r of rows)for(const [k,re] of RULES)for(const m of r.s.matchAll(re)){const a=m[1]?m.index+m[0].indexOf(m[1]):m.index;mark(k,span(r,a,a+(m[1]||m[0]).length))}
+  rows.forEach((r,i)=>{for(const [k,re] of LABEL){
+    const m=re.exec(r.s);if(!m)continue;
+    const from=m.index+m[0].length,lab=span(r,m.index,from).at(-1);if(!lab)continue;
+    let ws=r.w.filter(w=>w.a>=from&&/[\p{L}\d]/u.test(w.t));
+    const gap=ws.findIndex((w,j)=>j&&w.x-ws[j-1].x-ws[j-1].w>r.h*1.3);if(gap>0)ws=ws.slice(0,gap);
+    if(!ws.length&&rows[i+1]&&rows[i+1].c-r.c<r.h*3.2){const first=span(r,m.index,from).find(w=>w.t.trim());ws=rows[i+1].w.filter(w=>w.x>first.x-r.h&&w.x<first.x+r.h*14)}
+    if(!ws.length)continue;const v=ws.map(w=>w.t).join(' ');
+    if(k==='ID'?/\d/.test(v):k==='Pseudo'?ws.length<4:ws.length<5&&/^\p{Lu}/u.test(v)&&!/\d/.test(v))mark(k,ws);
+  }});
+  // Une info trouvée une fois est cherchée partout ailleurs dans l'image
+  const known=new Map(out.flatMap(o=>o.kind==='Lien'||o.kind==='Adresse'?[]:o.text.split(' ').filter(t=>t.length>3).map(t=>[t.toLowerCase(),o.kind])));
+  for(const r of rows)for(const w of r.w){const k=known.get(w.t.toLowerCase());if(k)mark(k,[w])}
+  for(const w of words)if(!used.has(w)&&/[\p{L}\d]/u.test(w.t))out.push({kind:'',text:w.t,x:w.x,y:w.y,w:w.w,h:w.h});
+  return out;
+}
+async function scan(it){
+  if(it.boxes||it.busy)return found();
+  it.busy=true;found();
+  try{
+    say('Préparation de la lecture, quelques secondes la première fois.');const w=await ocr();
+    // Agrandit les petits textes et passe les captures sombres en noir sur blanc
+    const W=it.img.width,H=it.img.height,k=Math.min(2,Math.sqrt(9e6/(W*H))),c=mk(W*k,H*k),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(it.img,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;let s=0;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=p[i+1]=p[i+2]=g;s+=g}
+    if(s/(p.length/4)<110)for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=255-p[i];x.putImageData(d,0,0);
+    prog=v=>{if(items[cur]===it)say(`Lecture du texte : ${Math.round(v*100)} %`)};
+    const {data}=await limit(w.recognize(c),120);
+    const words=data.words.filter(v=>v.text.trim()&&v.confidence>25).map(v=>({t:v.text.trim(),x:v.bbox.x0,y:v.bbox.y0,w:v.bbox.x1-v.bbox.x0,h:v.bbox.y1-v.bbox.y0}));
+    it.boxes=analyse(words).map(b=>{const q=Math.max(3,b.h*.22),x=Math.max(0,b.x-q),y=Math.max(0,b.y-q);return{...b,x:x/c.width,y:y/c.height,w:Math.min(c.width-x,b.w+2*q)/c.width,h:Math.min(c.height-y,b.h+2*q)/c.height}});
+  }catch(e){console.error(e);if(tool==='scan')pick('scan');say('La détection n\'a pas pu démarrer. Utilise Masquer pour tracer les cadres à la main.')}
+  it.busy=false;if(items[cur]===it&&it.boxes){found();if(tool==='scan'){paint();tell()}}
+}
+const isOn=(it,b)=>!!b.m&&it.hide.includes(b.m);
+const tell=()=>{const n=items[cur].boxes.filter(b=>b.kind).length;say(n?`${n} info(s) à vérifier. Clique sur une case pour la masquer ou la révéler.`:'Rien de suspect trouvé. Clique sur un mot pour le masquer.')};
+function toggle(it,bs,on){
+  const add=[];for(const b of bs){const m=isOn(it,b);if(m===on)continue;if(m)it.hide.splice(it.hide.indexOf(b.m),1);else{b.m={x:b.x,y:b.y,w:b.w,h:b.h,s:o.mask,k:newSeed()};it.hide.push(b.m);add.push(b.m)}}
+  if(add.length)it.log.push(['hide',add]);draw();
+}
+function found(){
+  const it=items[cur],bs=it?.boxes?.filter(b=>b.kind)||[];$('found').hidden=!(tool==='scan'&&bs.length);if($('found').hidden)return;
+  const left=bs.filter(b=>!isOn(it,b)).length;$('fcount').textContent=left?`Infos trouvées, ${left} encore visible(s)`:'Infos trouvées, toutes masquées';$('fall').textContent=left?'Tout masquer':'Tout révéler';
+  const top=$('flist').scrollTop;
+  $('flist').replaceChildren(...bs.map(b=>{const e=document.createElement('button'),k=document.createElement('b'),t=document.createElement('span');k.textContent=b.kind;t.textContent=b.text;e.append(k,t);e.setAttribute('aria-pressed',isOn(it,b));e.onclick=()=>{const i=[...$('flist').children].indexOf(e);toggle(it,[b],!isOn(it,b));$('flist').children[i]?.focus()};return e}));$('flist').scrollTop=top;
 }
 
 const blob=c=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(Error('export')),o.fmt==='png'?'image/png':'image/jpeg',.88));
@@ -236,34 +360,40 @@ function zip(fs){
   const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,fs.length,true);z.setUint16(10,fs.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
   return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
 }
-async function run(btn,fn){btn.disabled=true;try{await fn()}catch{say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=false}
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch{if(tool)pick(tool);say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=false}
 $('save').onclick=()=>run($('save'),async()=>{const it=items[cur];await give(fname(it),await blob(render(it)));say(`Prêt : ${fname(it)}`)});
 $('zip').onclick=()=>run($('zip'),async()=>{const fs=[];for(const it of items){say(`Image ${fs.length+1} sur ${items.length}`);await new Promise(r=>setTimeout(r));fs.push({n:fname(it),u:new Uint8Array(await(await blob(render(it))).arrayBuffer())})}await give('preuves.zip',zip(fs));say(`${fs.length} image(s) dans preuves.zip`)});
 
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
 function sync(){
-  for(const k of ['force','fmt'])for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.v===String(o[k]));
+  for(const k of ['force','fmt','mask'])for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.v===String(o[k]));
   for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===o.color);
   $('fh').textContent=HINT[o.force];store();
 }
 $('color').innerHTML=COL.map((c,i)=>`<button data-v="${c}" style="--c:${i?c:'linear-gradient(135deg,#fff 50%,#55585f 50%)'}" aria-label="${['Neutre','Rouge','Bleu','Violet','Vert'][i]}"></button>`).join('');
 for(const k of ['force','fmt','color'])$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;o[k]=k==='force'?+b.dataset.v:b.dataset.v;sync();if(k!=='fmt')draw()};
+$('mask').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.mask=b.dataset.v;sync();if(items[cur]&&tool!=='hide'&&tool!=='scan')pick('hide')};
 $('name').value=o.name;$('link').value=o.link;$('date').checked=o.date;
 for(const k of ['name','link'])$(k).oninput=()=>{o[k]=$(k).value;store();later()};
 $('date').onchange=()=>{o.date=$('date').checked;store();draw()};
 $('seed').onclick=()=>{const it=items[cur];it.seed=newSeed();it.id=newId();draw();info()};
 $('add').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await add(fs)};
-const pick=t=>{tool=tool===t?null:t;$('t-hide').setAttribute('aria-pressed',tool==='hide');$('t-boost').setAttribute('aria-pressed',tool==='boost');$('cv').classList.toggle('draw',!!tool);
-  if(tool)say(tool==='hide'?'Trace un rectangle sur l\'info privée : elle sera noircie.':'Trace un rectangle sur le montant, le pseudo ou la date.');else info()};
+const pick=t=>{tool=tool===t?null:t;$('t-scan').setAttribute('aria-pressed',tool==='scan');$('t-hide').setAttribute('aria-pressed',tool==='hide');$('t-boost').setAttribute('aria-pressed',tool==='boost');$('cv').classList.toggle('draw',tool==='hide'||tool==='boost');cv.style.cursor='';paint();found();
+  if(tool==='scan'){const it=items[cur];if(it.boxes)tell();scan(it)}
+  else if(tool)say(tool==='hide'?'Trace un cadre sur l\'info à masquer. Clique sur un masque pour lui donner le style choisi.':'Trace un rectangle sur le montant, le pseudo ou la date.');else info()};
+$('t-scan').onclick=()=>pick('scan');$('fall').onclick=()=>{const it=items[cur],bs=it.boxes.filter(b=>b.kind);toggle(it,bs,bs.some(b=>!isOn(it,b)))};
 $('t-hide').onclick=()=>pick('hide');$('t-boost').onclick=()=>pick('boost');
 $('cmp').onclick=()=>{cmp=!cmp;$('cmp').setAttribute('aria-pressed',cmp);paint();if(cmp)say('Original, sans filigrane.');else info()};
-$('undo').onclick=()=>{const it=items[cur],k=it.log.pop();if(k)it[k].pop();draw()};
-$('del').onclick=()=>{items.splice(cur,1);cur=Math.max(0,cur-1);thumbs();draw();info()};
+$('undo').onclick=()=>{const it=items[cur],e=it.log.pop();if(e)it[e[0]]=it[e[0]].filter(r=>!e[1].includes(r));draw()};
+$('del').onclick=()=>{items.splice(cur,1);cur=Math.max(0,cur-1);if(!items.length&&tool)pick(tool);thumbs();draw();found();info();if(tool==='scan')scan(items[cur])};
 const cv=$('cv'),pos=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
-cv.onpointerdown=e=>{if(!tool||e.button)return;const[a,b]=pos(e);drag={a,b,c:a,d:b};cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag)return;[drag.c,drag.d]=pos(e);paint()};
-cv.onpointerup=()=>{if(!drag)return;const r=box(drag);drag=null;if(r.w>.008&&r.h>.008){items[cur][tool].push(r);items[cur].log.push(tool)}draw()};
+const hit=e=>{const[a,b]=pos(e);return items[cur]?.boxes?.filter(r=>a>=r.x&&a<=r.x+r.w&&b>=r.y&&b<=r.y+r.h).sort((p,q)=>p.w*p.h-q.w*q.h)[0]};
+cv.onclick=e=>{if(tool!=='scan')return;const h=hit(e);if(h)toggle(items[cur],[h],!isOn(items[cur],h))};
+cv.onpointerdown=e=>{if(!tool||tool==='scan'||e.button)return;const[a,b]=pos(e);drag={a,b,c:a,d:b};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(tool==='scan')cv.style.cursor=hit(e)?'pointer':'';if(!drag)return;[drag.c,drag.d]=pos(e);paint()};
+cv.onpointerup=()=>{if(!drag)return;const r=box(drag);drag=null;if(r.w>.008&&r.h>.008){if(tool==='hide'){r.s=o.mask;r.k=newSeed()}items[cur][tool].push(r);items[cur].log.push([tool,[r]])}
+  else if(tool==='hide'){const m=items[cur].hide.findLast(m=>r.x>=m.x&&r.x<=m.x+m.w&&r.y>=m.y&&r.y<=m.y+m.h);if(m)m.s=o.mask}draw()};
 cv.onpointercancel=()=>{drag=null;paint()};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input')&&!$('undo').disabled){e.preventDefault();$('undo').click()}});
 addEventListener('paste',e=>{const fs=[...e.clipboardData.files];if(fs.length){e.preventDefault();add(fs)}});
