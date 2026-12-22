@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filigrane de preuves</title>
+<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures, directement dans le navigateur.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#17181b;--up:#212327;--ink:#f4f4f5;--soft:#a3a6ad;--line:#2c2e33}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,sans-serif;overflow-x:clip;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 336px}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;background:var(--up);border-radius:10px;padding:0 16px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+button:hover:not(:disabled){background:#2d3035}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:var(--ink);color:#0e0f11;font-weight:600}button.go:hover:not(:disabled){background:#d9dade}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:860px){html,body{height:auto}body{grid-template:none/minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px 12px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
+</style>
+<header><h1>Filigrane de preuves</h1>
+<button id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button><input id="file" type="file" accept="image/*" multiple hidden>
+<button id="zip">Tout en ZIP</button>
+<button id="save" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg>Télécharger</button></header>
+
+<style>
+.view{display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+.stage{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:28px;background:radial-gradient(#25272b 1px,transparent 1px) 0 0/22px 22px}
+.stage canvas{display:block;max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 18px 60px #000a}
+.stage canvas.draw{cursor:crosshair;touch-action:none}
+.stage.over{box-shadow:inset 0 0 0 2px #fff}
+.tools{justify-self:center;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin:0 16px}
+.tools button{background:none;padding:0 13px}.tools button[aria-pressed=true]{background:var(--ink);color:#0e0f11}
+.foot{display:flex;gap:16px;align-items:center;padding:12px 20px;min-height:88px}
+#list{display:flex;gap:8px;overflow-x:auto;padding:4px}
+#list button{flex:none;width:56px;height:56px;min-height:0;padding:0;overflow:hidden;border-radius:9px;opacity:.6}
+#list button[aria-current=true]{opacity:1;outline:2px solid #fff;outline-offset:2px}
+#list canvas{width:100%;height:100%;object-fit:cover;display:block}
+#msg{margin:0;font-size:14px;color:var(--soft);flex:1 1 180px}
+@media(max-width:860px){.stage{height:54vh;padding:16px}.tools button{padding:0 11px}.foot{flex-wrap:wrap;padding:12px 16px}}
+</style>
+<main class="view" aria-label="Aperçu">
+<div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Aperçu de l'image avec son filigrane"></canvas></div>
+<div class="tools" role="toolbar" aria-label="Outils">
+<button id="t-hide" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M10 6.2A9 9 0 0 1 21 12a13 13 0 0 1-2.3 3M6.5 7.500A13 13 0 0 0 3 12a9.500 9.500 0 0 0 13 4.800"/></svg>Cacher</button>
+<button id="t-boost" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>Renforcer</button>
+<button id="cmp" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4 6h5v12H4zM15 6h5v12h-5z"/></svg>Original</button>
+<button id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3"/></svg>Annuler</button>
+<button id="del"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></svg>Retirer</button></div>
+<div class="foot"><div id="list" aria-label="Images chargées"></div><p id="msg" role="status"></p></div>
+</main>
+
+<style>
+.set{background:var(--panel);border-left:1px solid var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
+.set label,.lab{display:block;font-size:14px;font-weight:500;color:var(--soft);margin-bottom:8px}
+.set input[type=text]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px;font-size:16px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{background:none;color:var(--soft);padding:0 4px;border-radius:9px}.seg button[aria-pressed=true]{background:#34373d;color:var(--ink)}
+.hint{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.sw{display:flex;gap:10px}.sw button{width:44px;padding:0;border-radius:50%;background:var(--c)!important}
+.sw button[aria-pressed=true]{outline:2px solid #fff;outline-offset:3px}
+.set .chk{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin:0;color:var(--ink);cursor:pointer}
+.chk input{appearance:none;width:44px;height:26px;border-radius:13px;background:#3a3d43;margin:0;position:relative;cursor:pointer;transition:background .15s}
+.chk input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.chk input:checked{background:#2f9e5b}.chk input:checked::after{transform:translateX(18px)}
+.note{margin:auto 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+@media(max-width:860px){.set{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<aside class="set" aria-label="Réglages">
+<div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
+<div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
+<div><span class="lab">Force</span><div class="seg" id="force"><button data-v="0">Léger</button><button data-v="1">Fort</button><button data-v="2">Maximum</button></div><p class="hint" id="fh"></p></div>
+<div><span class="lab">Couleur</span><div class="sw" id="color"></div></div>
+<div><span class="lab">Format</span><div class="seg" id="fmt"><button data-v="png">PNG</button><button data-v="jpg">JPG</button></div></div>
+<label class="chk" for="date">Date du jour<input id="date" type="checkbox" role="switch"></label>
+<button id="seed">Nouveau motif</button>
+<p class="note">Tes images restent sur ton appareil. Une IA peut toujours repeindre une image : renforce le montant, le pseudo et la date pour l'obliger à inventer.</p>
+</aside>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
+const HINT=['Lecture très facile, mais plus simple à retoucher.','Bon équilibre pour une capture d\'écran.','Couvre beaucoup. À utiliser si la preuve reste lisible.'];
+const LV=[{s:.025,gy:3,p:.26,l:.14},{s:.03,gy:2.2,p:.36,l:.22},{s:.036,gy:1.7,p:.5,l:.34}];
+const MAX=2000,KEY='filigrane-v2';
+let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true};
+try{const a=JSON.parse(localStorage.getItem('filigrane-v1')||'{}');delete a.color;o={...o,...a,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+let cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const say=t=>$('msg').textContent=t;
+const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
+const newId=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));return [...r].map((v,i)=>(i==4?'-':'')+A[v%A.length]).join('')};
+// Générateur pseudo aléatoire : même graine, même motif, donc l'aperçu est exactement le fichier exporté
+const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const today=()=>new Date().toLocaleDateString('fr-FR');
+
+// Prépare une ondulation aléatoire, appliquée à l'identique à toutes les couches de texte
+function warper(R,S){
+  const wave=()=>{const f=6.28/(S*(.5+R()*.4)),h=6.28/(S*(.2+R()*.12)),p=R()*6.28,q=R()*6.28;return t=>Math.sin(t*f+p)*S*.009+Math.sin(t*h+q)*S*.002},u=wave(),v=wave();
+  return m=>{const {width:W,height:H}=m,a=mk(W,H),b=mk(W,H),x=a.getContext('2d'),y=b.getContext('2d');
+    for(let i=0;i<W;i+=2)x.drawImage(m,i,0,2,H,i,u(i),2,H);
+    for(let j=0;j<H;j+=2)y.drawImage(a,0,j,W,2,v(j),j,W,2);
+    return b};
+}
+function render(it){
+  const {img,seed,id,hide,boost}=it,k=Math.min(1,MAX/Math.max(img.width,img.height));
+  const W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k)),S=Math.sqrt(W*H),R=rng(seed),L=LV[o.force];
+  const base=mk(W,H),g=base.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(img,0,0,W,H);
+  // Masquage opaque : un flou ou une pixelisation pourraient être devinés
+  g.fillStyle='#0b0c0d';for(const r of hide)g.fillRect(r.x*W,r.y*H,r.w*W,r.h*H);
+
+  // Copie très basse définition : c'est elle qui remplace les pixels sous les lettres
+  const cell=Math.max(8,S*.022),lo=mk(W/cell,H/cell),lg=lo.getContext('2d');
+  let s=base;while(s.width>lo.width*2.2&&s.height>lo.height*2.2){const n=mk(s.width/2,s.height/2);n.getContext('2d').drawImage(s,0,0,n.width,n.height);s=n}
+  lg.drawImage(s,0,0,lo.width,lo.height);
+  const dg=mk(W,H),dx=dg.getContext('2d',{willReadFrequently:true});dx.imageSmoothingQuality='high';dx.drawImage(lo,0,0,W,H);
+
+  // Masque des textes
+  const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,o.date?today():''].filter(Boolean);
+  let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,bend=warper(R,S);
+  t.textBaseline=b.textBaseline='middle';b.textAlign='center';
+  const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),fs=Math.max(10,S*L.s*(.92+R()*.16));
+  t.save();t.translate(W/2,H/2);t.rotate(ang);
+  for(let y=-D/2,n=Math.floor(R()*4);y<D/2;y+=fs*L.gy*(.94+R()*.12),n++)
+    for(let x=-D/2-R()*fs*12;x<D/2;){const w=parts[n++%parts.length];t.font=font(fs*(.95+R()*.1),w===name?800:500);t.fillText(w,x,y);x+=t.measureText(w).width+fs*(1.1+R()*.5)}
+  t.restore();
+
+  // Grand tampon gravé : des lettres rayées laissent lire la preuve au travers
+  b.font=font(100);const bz=Math.min(76*W/b.measureText(name).width,S*.17),ba=ang*.5;
+  b.translate(W/2,H/2);b.rotate(ba);b.font=font(bz);b.fillText(name,0,0);
+  b.globalCompositeOperation='destination-out';const sp=Math.max(4,bz*.085);for(let y=-bz;y<bz;y+=sp)b.fillRect(-D,y,2*D,sp*.5);
+  b.globalCompositeOperation='source-over';b.lineWidth=Math.max(1.2,bz*.022);b.lineJoin='round';b.strokeText(name,0,0);b.setTransform(1,0,0,1,0,0);
+  // Le petit texte s'écarte autour du tampon
+  t.save();t.globalCompositeOperation='destination-out';t.translate(W/2,H/2);t.rotate(ba);const bw=b.measureText(name).width+bz*.5;t.beginPath();t.roundRect(-bw/2,-bz*.62,bw,bz*1.2,bz*.2);t.fill();t.restore();
+  m=bend(m);big=bend(big);
+
+  // Zones renforcées : microtexte serré dans un cadre arrondi
+  const zt=m.getContext('2d'),zb=big.getContext('2d');zb.textBaseline='middle';zb.lineJoin='round';let q=0;
+  for(const r of boost){
+    const X=r.x*W,Y=r.y*H,w=r.w*W,h=r.h*H,z=Math.max(9,Math.min(h*.3,S*.019)),f=()=>{const p=new Path2D();p.roundRect(X,Y,w,h,Math.min(z*.8,w/2,h/2));return p},P=f();
+    for(const c of [zt,zb]){c.save();c.globalCompositeOperation='destination-out';c.fill(P);c.restore()}
+    zb.save();zb.clip(P);
+    for(let y=Y+z*.7;y<Y+h+z;y+=z*1.3)for(let x=X-R()*z*8;x<X+w;){const p=parts[q++%parts.length];zb.font=font(z,p===name?800:600);zb.fillText(p,x,y);x+=zb.measureText(p).width+z*.6}
+    zb.restore();zb.lineWidth=Math.max(1.5,S*.002);zb.stroke(P);
+  }
+
+  // Fines vagues parallèles façon billet de banque
+  const li=mk(W,H),l=li.getContext('2d');l.lineWidth=Math.max(.8,S*.001);
+  {const st=S*(.012+R()*.004),A=S*(.02+R()*.015),w1=6.28/(S*(.35+R()*.25)),w2=6.28/(S*(.13+R()*.08)),p=R()*6.28;
+  l.translate(W/2,H/2);l.rotate(-ang*.7);l.beginPath();
+  for(let y=-D/2-A,i=0;y<D/2+A;y+=st,i++)for(let x=-D/2;x<D/2;x+=6){const Y=y+Math.sin(x*w1+p+i*.09)*A+Math.sin(x*w2+i*.16)*A*.3;x===-D/2?l.moveTo(x,Y):l.lineTo(x,Y)}
+  l.stroke()}
+  // Opacité locale variable : aucune valeur unique à inverser
+  const vr=mk(9,9),vg=vr.getContext('2d'),vd=vg.createImageData(9,9);for(let i=0;i<81;i++){vd.data[i*4]=R()*255;vd.data[i*4+3]=255}vg.putImageData(vd,0,0);
+  const vf=mk(W,H),vx=vf.getContext('2d',{willReadFrequently:true});vx.drawImage(vr,0,0,W,H);
+
+  const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(m),B=px(big),N=px(li),V=px(vf);
+  const c=hex(o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
+  for(let i=0;i<P.length;i+=4){
+    const lum=(Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11),T=lum>125?dk:lt,v=V[i]/255;
+    const a=M[i+3]/255,bb=B[i+3]/255,cov=Math.max(a,bb),push=Math.min(.85,(a*L.p+bb*(L.p+.1))*(.78+v*.44)),ln=N[i+3]/255*L.l*(1-cov)*(.7+v*.6),z=(R()-.5)*7;
+    for(let j=0;j<3;j++){
+      let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les lettres
+      e+=(T[j]-e)*push;e+=(T[j]-e)*ln;P[i+j]=e+z;
+    }
+  }
+  g.putImageData(out,0,0);return base;
+}
+
+function draw(){
+  const it=items[cur],cv=$('cv');
+  for(const b of ['save','zip','undo','del','seed','cmp','t-hide','t-boost'])$(b).disabled=!it;
+  if(cmp){cmp=false;$('cmp').setAttribute('aria-pressed',false)}
+  if(!it){cv.width=cv.height=1;shown=null;say('Dépose une image, colle une capture avec Ctrl+V, ou utilise le bouton.');return}
+  shown=render(it);paint();$('undo').disabled=!it.log.length;
+}
+function paint(){
+  const cv=$('cv'),x=cv.getContext('2d');if(!shown)return;cv.width=shown.width;cv.height=shown.height;x.drawImage(cmp?items[cur].img:shown,0,0,cv.width,cv.height);
+  if(drag){const r=box(drag);x.fillStyle=tool==='hide'?'#000b':'#e8251a66';x.fillRect(r.x*cv.width,r.y*cv.height,r.w*cv.width,r.h*cv.height)}
+}
+let raf=0;const later=()=>{clearTimeout(raf);raf=setTimeout(draw,120)};
+const box=d=>({x:Math.min(d.a,d.c),y:Math.min(d.b,d.d),w:Math.abs(d.a-d.c),h:Math.abs(d.b-d.d)});
+function thumbs(){
+  $('list').replaceChildren(...items.map((it,i)=>{const b=document.createElement('button'),c=mk(152,152),k=Math.max(152/it.img.width,152/it.img.height);
+    c.getContext('2d').drawImage(it.img,0,0,it.img.width*k,it.img.height*k);b.append(c);b.title=it.name;b.setAttribute('aria-label',it.name);b.setAttribute('aria-current',i===cur);b.onclick=()=>{cur=i;thumbs();draw();info()};return b}));
+}
+const info=()=>{const it=items[cur];if(it)say(it.demo?'Image d\'exemple fictive. Ajoute les tiennes pour la remplacer.':`${it.name} : numéro ${it.id}`)};
+const item=(img,name,demo)=>({img,name,demo,seed:newSeed(),id:newId(),hide:[],boost:[],log:[]});
+async function add(files){
+  let bad=0;const ok=[];
+  for(const f of files){
+    if(!f.type.startsWith('image/')){bad++;continue}
+    try{const bm=await createImageBitmap(f),k=Math.min(1,MAX/Math.max(bm.width,bm.height)),c=mk(bm.width*k,bm.height*k),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close();ok.push(item(c,f.name||'capture'))}catch{bad++}
+  }
+  if(ok.length){items=items.filter(i=>!i.demo);cur=items.length;items.push(...ok);thumbs();draw();info()}
+  if(bad)say(`${bad} fichier(s) illisible(s) : utilise du PNG, JPG ou WebP.`);
+}
+function demo(){
+  const c=mk(1280,860),x=c.getContext('2d'),f=(s,w=500)=>x.font=`${w} ${s}px Geist,Arial,sans-serif`,T=(s,X,Y,k,z,w,a='left')=>{x.fillStyle=k;f(z,w);x.textAlign=a;x.fillText(s,X,Y)};
+  x.fillStyle='#eef0f3';x.fillRect(0,0,1280,860);x.fillStyle='#fff';x.beginPath();x.roundRect(90,70,1100,720,28);x.fill();
+  T('Commande livrée',150,160,'#111',46,600);T('Exemple fictif',1130,158,'#7a808a',28,500,'right');
+  x.fillStyle='#dfe4ea';x.beginPath();x.roundRect(150,215,170,170,20);x.fill();x.strokeStyle='#444b55';x.lineWidth=13;x.beginPath();x.arc(235,308,44,Math.PI,0);x.stroke();x.fillStyle='#444b55';for(const X of [178,266]){x.beginPath();x.roundRect(X,302,26,48,10);x.fill()}
+  T('Casque audio',360,285,'#111',36,600);T('Coloris noir, quantité 1',360,335,'#6b727c',28);
+  [['Numéro','EX-000123'],['Prix affiché','129,00 €'],['Prix payé','89,00 €']].forEach(([a,b],i)=>{const y=490+i*100;x.fillStyle='#e6e9ed';x.fillRect(150,y-62,980,2);T(a,150,y,'#6b727c',30);T(b,1130,y,'#111',34,600,'right')});
+  return item(c,'exemple',true);
+}
+
+const blob=c=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(Error('export')),o.fmt==='png'?'image/png':'image/jpeg',.88));
+const fname=it=>`preuve_${it.id}.${o.fmt}`;
+let dl=null;const hosted=!!window.claude?.use;if(hosted)window.claude.use('downloads').then(d=>dl=d);
+async function give(filename,data){
+  if(dl)return dl.save({filename,data});
+  if(hosted)throw Error('indisponible');
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3e4);
+}
+// ZIP sans compression : les images sont déjà compressées, aucune bibliothèque nécessaire
+const CT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n>>>0});
+const crc=u=>{let c=~0;for(const v of u)c=CT[(c^v)&255]^c>>>8;return~c>>>0};
+function zip(fs){
+  const out=[],cd=[];let off=0,cs=0;
+  for(const {n,u} of fs){
+    const nb=new TextEncoder().encode(n),h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46)),k=crc(u);
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,33,true);h.setUint32(14,k,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nb.length,true);
+    e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(14,33,true);e.setUint32(16,k,true);e.setUint32(20,u.length,true);e.setUint32(24,u.length,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
+    out.push(h.buffer,nb,u);cd.push(e.buffer,nb);off+=30+nb.length+u.length;cs+=46+nb.length;
+  }
+  const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,fs.length,true);z.setUint16(10,fs.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+  return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
+}
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch{say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=false}
+$('save').onclick=()=>run($('save'),async()=>{const it=items[cur];await give(fname(it),await blob(render(it)));say(`Prêt : ${fname(it)}`)});
+$('zip').onclick=()=>run($('zip'),async()=>{const fs=[];for(const it of items){say(`Image ${fs.length+1} sur ${items.length}`);await new Promise(r=>setTimeout(r));fs.push({n:fname(it),u:new Uint8Array(await(await blob(render(it))).arrayBuffer())})}await give('preuves.zip',zip(fs));say(`${fs.length} image(s) dans preuves.zip`)});
+
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
+function sync(){
+  for(const k of ['force','fmt'])for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.v===String(o[k]));
+  for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===o.color);
+  $('fh').textContent=HINT[o.force];store();
+}
+$('color').innerHTML=COL.map((c,i)=>`<button data-v="${c}" style="--c:${i?c:'linear-gradient(135deg,#fff 50%,#55585f 50%)'}" aria-label="${['Neutre','Rouge','Bleu','Violet','Vert'][i]}"></button>`).join('');
+for(const k of ['force','fmt','color'])$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;o[k]=k==='force'?+b.dataset.v:b.dataset.v;sync();if(k!=='fmt')draw()};
+$('name').value=o.name;$('link').value=o.link;$('date').checked=o.date;
+for(const k of ['name','link'])$(k).oninput=()=>{o[k]=$(k).value;store();later()};
+$('date').onchange=()=>{o.date=$('date').checked;store();draw()};
+$('seed').onclick=()=>{const it=items[cur];it.seed=newSeed();it.id=newId();draw();info()};
+$('add').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await add(fs)};
+const pick=t=>{tool=tool===t?null:t;$('t-hide').setAttribute('aria-pressed',tool==='hide');$('t-boost').setAttribute('aria-pressed',tool==='boost');$('cv').classList.toggle('draw',!!tool);
+  if(tool)say(tool==='hide'?'Trace un rectangle sur l\'info privée : elle sera noircie.':'Trace un rectangle sur le montant, le pseudo ou la date.');else info()};
+$('t-hide').onclick=()=>pick('hide');$('t-boost').onclick=()=>pick('boost');
+$('cmp').onclick=()=>{cmp=!cmp;$('cmp').setAttribute('aria-pressed',cmp);paint();if(cmp)say('Original, sans filigrane.');else info()};
+$('undo').onclick=()=>{const it=items[cur],k=it.log.pop();if(k)it[k].pop();draw()};
+$('del').onclick=()=>{items.splice(cur,1);cur=Math.max(0,cur-1);thumbs();draw();info()};
+const cv=$('cv'),pos=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
+cv.onpointerdown=e=>{if(!tool||e.button)return;const[a,b]=pos(e);drag={a,b,c:a,d:b};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;[drag.c,drag.d]=pos(e);paint()};
+cv.onpointerup=()=>{if(!drag)return;const r=box(drag);drag=null;if(r.w>.008&&r.h>.008){items[cur][tool].push(r);items[cur].log.push(tool)}draw()};
+cv.onpointercancel=()=>{drag=null;paint()};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input')&&!$('undo').disabled){e.preventDefault();$('undo').click()}});
+addEventListener('paste',e=>{const fs=[...e.clipboardData.files];if(fs.length){e.preventDefault();add(fs)}});
+addEventListener('dragover',e=>{e.preventDefault();$('stage').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('stage').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('over');add([...e.dataTransfer.files])});
+
+items=[demo()];sync();thumbs();draw();info();
+document.fonts?.load('800 40px Geist').then(()=>document.fonts.load('500 40px Geist')).then(()=>{if(items[0]?.demo&&!items[0].log.length){items[0]=demo();thumbs()}draw();info()},()=>{});
+}
+</script>
+</body></html>
