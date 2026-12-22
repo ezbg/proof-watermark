@@ -78,7 +78,7 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 @media(max-width:860px){.set{border-left:0;border-top:1px solid var(--line)}}
 </style>
 <aside class="set" aria-label="Réglages">
-<div id="found" hidden><span class="lab" id="fcount"></span><div id="flist"></div><button id="fall" class="go">Tout masquer</button><p class="hint">Clique aussi sur n'importe quel mot encadré dans l'image. Relis toujours : la détection peut rater une info.</p></div>
+<div id="found" hidden><span class="lab" id="fcount"></span><div id="flist"></div><button id="fall" class="go">Tout masquer</button><p class="hint">Clique aussi sur n'importe quel mot, symbole ou emoji encadré dans l'image. Relis toujours : la détection peut rater une info.</p></div>
 <div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
 <div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
 <div><span class="lab">Style de masquage</span><div class="seg" id="mask"><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
@@ -259,8 +259,9 @@ function ocr(){
 // Règles appliquées à chaque ligne. Le groupe 1, s'il existe, est la partie à masquer.
 const NAME="((?:\\p{Lu}[\\p{L}'’.\\-]*)(?: (?:\\p{Lu}[\\p{L}'’.\\-]*)){0,3})",SEP='[ :,]*';
 const RULES=[
-  ['Mail',/\S+ ?[@©] ?[\w-]+(?:[.,] ?[\w-]+)+|\S*@\S+/gu],
-  ['Lien',/(?:https?:\/\/|www\.)\S+/giu],
+  ['Mail',/(?:[\p{L}\d._%+'\-]*[._\d][\p{L}\d._%+'\-]* |[\p{L}\d._%+'\-]+)[@©] ?[\p{L}\d\-]+(?:[.,][\p{L}\d\-]+)+/gu],
+  ['Pseudo',/[\p{L}\d_.\-]+#\d{4}\b|[^ :]*@[^ ]+/gu],
+  ['Lien',/(?:https?:\/\/|www\.)\S+|(?:[\p{L}\d\-]+\.)+[a-z]{2,8}\/\S+/giu],
   ['IBAN',/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/gu],
   ['Carte',/(?<![\d])(?:\d{4}[ -]?){3}\d{4}\b|[*•·xX]{2,}[ *•·xX]*\d{4}\b/gu],
   ['Tél.',/(?:\+ ?\d{1,3} ?(?:\(0\) ?)?|\b0)\d(?:[ .\-]?\d{2}){4}\b/gu],
@@ -270,11 +271,14 @@ const RULES=[
   ['Adresse',/\b\d{5} \p{Lu}[\p{L}'’\-]{2,}(?: [\p{L}'’\-]+)*/gu],
   ['Nom',new RegExp("(?:^| )(?:M\\.|Mr\\.?|Mme|Mlle|Mrs\\.?|Ms\\.?|[Bb]onjour|[Hh]ello|[Hh]i|[Dd]ear|[Mm]erci)"+SEP+NAME,'gu')],
   ['ID',/(?:^| )[#(]?((?=(?:[^ ]*\d){4})(?!\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}\b)(?!\d+(?: ?\d{3})*[.,]\d{2}\b)[\p{L}\d][\p{L}\d_\-]{5,})/gu],
+  // Suite sans espace qui mélange lettres, chiffres et signes : mot de passe, jeton, clé
+  ['Code',/(?:^| )((?=[^ ]*\p{L})(?=[^ ]*\d)(?=[^ ]*[$!&%*#^+=~_?§£€|\\<>{}\[\]])[^ ]{7,})/gu],
 ];
 // Libellés dont la valeur est à droite, ou juste en dessous
 const LABEL=[
   ['Nom',/(?:^|   )((?:pr[ée]nom|nom)(?: (?:et pr[ée]nom|complet|du client|de famille))?|destinataire|exp[ée]diteur|client|titulaire|livr[ée]r? [àa]|factur[ée]r? [àa]|(?:full |first |last )?name|customer|recipient|ship to|bill to)(?= |:|$)/iu],
   ['Pseudo',/(?:^|   )(pseudo|identifiant|utilisateur|username|user|login)(?= |:|$)/iu],
+  ['Code',/(?:^|   )(code(?: (?:promo|secret|d'acc[èe]s|de \p{L}+))?|cl[ée]|key|token|jeton|mot de passe|mdp|password|pass|pin|licence|license|coupon)(?= |:|$)/iu],
   ['ID',/(?:^|   )((?:num[ée]ro|n°|r[ée]f[ée]rence|r[ée]f\.?|id)(?: (?:de |du |d')?\p{L}+)?|(?:order|tracking)(?: (?:id|number|no\.?))?)(?= |:|$)/iu],
 ];
 // Regroupe les mots en lignes d'après leur position, puis marque ceux qui ressemblent à une info privée
@@ -297,16 +301,34 @@ function analyse(words){
   rows.forEach((r,i)=>{for(const [k,re] of LABEL){
     const m=re.exec(r.s);if(!m)continue;
     const from=m.index+m[0].length,lab=span(r,m.index,from).at(-1);if(!lab)continue;
-    let ws=r.w.filter(w=>w.a>=from&&/[\p{L}\d]/u.test(w.t));
+    let ws=r.w.filter(w=>w.a>=from&&!/^[:;,.=\-]+$/.test(w.t));
     const gap=ws.findIndex((w,j)=>j&&w.x-ws[j-1].x-ws[j-1].w>r.h*1.3);if(gap>0)ws=ws.slice(0,gap);
     if(!ws.length&&rows[i+1]&&rows[i+1].c-r.c<r.h*3.2){const first=span(r,m.index,from).find(w=>w.t.trim());ws=rows[i+1].w.filter(w=>w.x>first.x-r.h&&w.x<first.x+r.h*14)}
     if(!ws.length)continue;const v=ws.map(w=>w.t).join(' ');
-    if(k==='ID'?/\d/.test(v):k==='Pseudo'?ws.length<4:ws.length<5&&/^\p{Lu}/u.test(v)&&!/\d/.test(v))mark(k,ws);
+    // Valeur mal lue (autre alphabet, emoji, police rare) : mieux vaut la proposer que l'ignorer
+    if(k!=='ID'&&ws.length<5&&ws.some(w=>w.low)){mark(k,ws);continue}
+    if(k==='Code'?ws.length<3:k==='ID'?/\d/.test(v):k==='Pseudo'?ws.length<4:ws.length<5&&/^\p{Lu}/u.test(v)&&!/\d/.test(v))mark(k,ws);
   }});
   // Une info trouvée une fois est cherchée partout ailleurs dans l'image
   const known=new Map(out.flatMap(o=>o.kind==='Lien'||o.kind==='Adresse'?[]:o.text.split(' ').filter(t=>t.length>3).map(t=>[t.toLowerCase(),o.kind])));
   for(const r of rows)for(const w of r.w){const k=known.get(w.t.toLowerCase());if(k)mark(k,[w])}
-  for(const w of words)if(!used.has(w)&&/[\p{L}\d]/u.test(w.t))out.push({kind:'',text:w.t,x:w.x,y:w.y,w:w.w,h:w.h});
+  for(const w of words)if(!used.has(w)&&!/^[:;,.'’`\-]$/.test(w.t))out.push({kind:'',text:w.t,x:w.x,y:w.y,w:w.w,h:w.h});
+  return out;
+}
+// Repère tout ce qui est dessiné sans avoir été lu : symboles, emojis, écritures inconnues, avatars
+function leftovers(p,W,H,words,med){
+  const C=4,nx=Math.floor(W/C),ny=Math.floor(H/C),on=new Uint8Array(nx*ny),out=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let lo=255,hi=0;for(let b=0;b<=C;b+=2)for(let a=0;a<=C;a+=2){const v=p[(Math.min(H-1,j*C+b)*W+Math.min(W-1,i*C+a))*4];if(v<lo)lo=v;if(v>hi)hi=v}if(hi-lo>45)on[j*nx+i]=1}
+  for(const w of words){const q=med*.12,x1=Math.min(nx,Math.ceil((w.x+w.w+q)/C)),y1=Math.min(ny,Math.ceil((w.y+w.h+q)/C));for(let j=Math.max(0,Math.floor((w.y-q)/C));j<y1;j++)on.fill(0,j*nx+Math.max(0,Math.floor((w.x-q)/C)),j*nx+x1)}
+  const g=Math.max(1,Math.round(med*.2/C));
+  for(let s=0;s<on.length;s++){
+    if(!on[s])continue;let x0=nx,x1=0,y0=ny,y1=0,n=0;const st=[s];on[s]=0;
+    while(st.length){const c=st.pop(),i=c%nx,j=(c-i)/nx;n++;if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;
+      for(let b=Math.max(0,j-1);b<=Math.min(ny-1,j+1);b++)for(let a=Math.max(0,i-g);a<=Math.min(nx-1,i+g);a++)if(on[b*nx+a]){on[b*nx+a]=0;st.push(b*nx+a)}}
+    const w=x1-x0+1,h=y1-y0+1; // on écarte la poussière, les traits de séparation et les grands cadres vides
+    if(w*C<med*.3||h*C<med*.3||w*h>nx*ny*.2||n/(w*h)<.12)continue;
+    out.push({t:'▢',low:true,x:x0*C,y:y0*C,w:w*C,h:h*C});
+  }
   return out;
 }
 async function scan(it){
@@ -320,7 +342,10 @@ async function scan(it){
     if(s/(p.length/4)<110)for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=255-p[i];x.putImageData(d,0,0);
     prog=v=>{if(items[cur]===it)say(`Lecture du texte : ${Math.round(v*100)} %`)};
     const {data}=await limit(w.recognize(c),120);
-    const words=data.words.filter(v=>v.text.trim()&&v.confidence>25).map(v=>({t:v.text.trim(),x:v.bbox.x0,y:v.bbox.y0,w:v.bbox.x1-v.bbox.x0,h:v.bbox.y1-v.bbox.y0}));
+    let words=data.words.filter(v=>v.text.trim()).map(v=>({t:v.text.trim(),low:v.confidence<40,x:v.bbox.x0,y:v.bbox.y0,w:v.bbox.x1-v.bbox.x0,h:v.bbox.y1-v.bbox.y0}));
+    const hs=words.filter(w=>!w.low).map(w=>w.h).sort((a,b)=>a-b),med=hs[hs.length>>1]||24*k;
+    words=words.filter(w=>!w.low||(w.h<med*3&&w.h>med*.2)); // lectures fantômes sur les images
+    words.push(...leftovers(p,c.width,c.height,words,med));
     it.boxes=analyse(words).map(b=>{const q=Math.max(3,b.h*.22),x=Math.max(0,b.x-q),y=Math.max(0,b.y-q);return{...b,x:x/c.width,y:y/c.height,w:Math.min(c.width-x,b.w+2*q)/c.width,h:Math.min(c.height-y,b.h+2*q)/c.height}});
   }catch(e){console.error(e);if(tool==='scan')pick('scan');say('La détection n\'a pas pu démarrer. Utilise Masquer pour tracer les cadres à la main.')}
   it.busy=false;if(items[cur]===it&&it.boxes){found();if(tool==='scan'){paint();tell()}}
@@ -335,7 +360,7 @@ function found(){
   const it=items[cur],bs=it?.boxes?.filter(b=>b.kind)||[];$('found').hidden=!(tool==='scan'&&bs.length);if($('found').hidden)return;
   const left=bs.filter(b=>!isOn(it,b)).length;$('fcount').textContent=left?`Infos trouvées, ${left} encore visible(s)`:'Infos trouvées, toutes masquées';$('fall').textContent=left?'Tout masquer':'Tout révéler';
   const top=$('flist').scrollTop;
-  $('flist').replaceChildren(...bs.map(b=>{const e=document.createElement('button'),k=document.createElement('b'),t=document.createElement('span');k.textContent=b.kind;t.textContent=b.text;e.append(k,t);e.setAttribute('aria-pressed',isOn(it,b));e.onclick=()=>{const i=[...$('flist').children].indexOf(e);toggle(it,[b],!isOn(it,b));$('flist').children[i]?.focus()};return e}));$('flist').scrollTop=top;
+  $('flist').replaceChildren(...bs.map(b=>{const e=document.createElement('button'),k=document.createElement('b'),t=document.createElement('span');k.textContent=b.kind;t.textContent=/^[▢ ]+$/.test(b.text)?'texte non lisible':b.text;e.append(k,t);e.setAttribute('aria-pressed',isOn(it,b));e.onclick=()=>{const i=[...$('flist').children].indexOf(e);toggle(it,[b],!isOn(it,b));$('flist').children[i]?.focus()};return e}));$('flist').scrollTop=top;
 }
 
 const blob=c=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(Error('export')),o.fmt==='png'?'image/png':'image/jpeg',.88));
