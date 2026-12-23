@@ -394,7 +394,8 @@ function zip(fs){
   const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,fs.length,true);z.setUint16(10,fs.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
   return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
 }
-async function run(btn,fn){btn.disabled=true;try{await fn()}catch{if(tool)pick(tool);if(cmp)$('cmp').click();say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=!items.length}
+// Un cadre tracé au clavier mais pas validé se voit dans l'aperçu : il doit être dans l'export
+async function run(btn,fn){if(drag&&!commit())return;btn.disabled=true;try{await fn()}catch{if(tool)pick(tool);if(cmp)$('cmp').click();say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=!items.length}
 $('save').onclick=()=>run($('save'),async()=>{const it=items[cur];await give(fname(it),await blob(render(it)));say(`Prêt : ${fname(it)}`)});
 $('zip').onclick=()=>run($('zip'),async()=>{const fs=[],all=[...items];for(const it of all){say(`Image ${fs.length+1} sur ${all.length}`);await new Promise(r=>setTimeout(r));fs.push({n:fname(it),u:new Uint8Array(await(await blob(render(it))).arrayBuffer())})}await give('preuves.zip',zip(fs));say(`${fs.length} image(s) dans preuves.zip`)});
 
@@ -429,10 +430,10 @@ cv.onpointerdown=e=>{if(!tool||tool==='scan'||e.button)return;const[a,b]=pos(e);
 cv.onpointermove=e=>{if(tool==='scan')cv.style.cursor=hit(e)?'pointer':'';if(!drag||drag.key)return;[drag.c,drag.d]=pos(e);paint()};
 // Le seuil est en pixels d'écran : une ligne fine sur une longue capture doit bien être masquée
 function commit(){
-  const it=items[cur],r=box(drag),w=r.w*cv.clientWidth,h=r.h*cv.clientHeight;drag=null;
-  if(w>=3&&h>=3){snap(it);if(tool==='hide'){r.s=o.mask;r.k=newSeed()}it[tool].push(r);say('Cadre ajouté. Annuler revient en arrière.')}
+  const it=items[cur],r=box(drag),w=r.w*cv.clientWidth,h=r.h*cv.clientHeight,ok=w>=3&&h>=3;drag=null;
+  if(ok){snap(it);if(tool==='hide'){r.s=o.mask;r.k=newSeed()}it[tool].push(r);say('Cadre ajouté. Annuler revient en arrière.')}
   else{const m=tool==='hide'&&it.hide.findLast(m=>r.x>=m.x&&r.x<=m.x+m.w&&r.y>=m.y&&r.y<=m.y+m.h);if(m){snap(it);m.s=o.mask}else if(w>=3||h>=3)say('Cadre trop fin, rien n\'a été ajouté. Trace le plus large.')}
-  draw();
+  draw();return ok;
 }
 cv.onpointerup=()=>{if(drag&&!drag.key)commit()};
 cv.onkeydown=e=>{
