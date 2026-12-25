@@ -24,6 +24,13 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 4. Clique sur **Tout masquer**, ou seulement sur les cases à cacher.
 5. **Relis l’image**, puis télécharge la.
 
+### Traiter un gros lot
+
+1. Clique sur **Dossier**, ou glisse un dossier entier dans la page (sous-dossiers compris).
+2. Clique sur **Détecter et masquer partout**. Tu peux relire les premières images pendant ce temps.
+3. Ouvre les images à **point jaune** : elles n’ont pas encore été relues. Les flèches `←` `→` passent de l’une à l’autre.
+4. Clique sur **Tout en ZIP**. Les fichiers sont numérotés dans l’ordre.
+
 ![Capture de l’éditeur](preview.png)
 
 ## Outils
@@ -31,7 +38,9 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 | Outil | Effet |
 | --- | --- |
 | **Détecter** | Encadre mails, noms, pseudos, téléphones, adresses, cartes, IBAN, IP et liens |
-| **Masquer** | Trace un cadre à la main, en flou, pixels ou noir |
+| **Masquer** | Trace un cadre à la main, en signé, flou, pixels ou noir |
+| **Détecter et masquer partout** | Lance la détection et le masquage sur tout le lot |
+| **Copier mes cadres partout** | Reprend tes cadres sur les images de même taille |
 | **Renforcer** | Couvre un montant, un pseudo ou une date avec du petit texte serré |
 | **Original** | Compare avec l’image de départ, non masquée |
 | **Annuler** | Revient en arrière, avec `Ctrl + Z` |
@@ -50,7 +59,8 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 <br>
 
 * Sous les lettres, les pixels d'origine sont remplacés par une version très basse définition.
-* L'angle, la taille, les ondulations, l'opacité et le numéro changent à chaque image.
+* L'angle, la taille, les ondulations, l'opacité et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
+* Dans un lot, seules quelques images restent décompressées en mémoire. Au delà de 1,5 Go, l'export est coupé en plusieurs ZIP.
 * Des vagues fines et un léger bruit couvrent le reste de l'image.
 * Le flou et les pixels des masques sont tirés au hasard. Seules deux couleurs moyennes viennent de l'image, donc le texte masqué n'est plus dans le fichier exporté.
 * L'image est redessinée avant l'export, donc les métadonnées du fichier d'origine (EXIF, GPS) ne sont pas recopiées.
@@ -65,7 +75,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 
 Avec l’outil **Masquer** : flèches pour déplacer le cadre, `Maj` et flèches pour l’agrandir, `Entrée` pour valider, `Échap` pour quitter.
 
-Partout : `Ctrl + V` pour coller une image, `Ctrl + Z` pour annuler.
+Partout : `Ctrl + V` pour coller une image, `Ctrl + Z` pour annuler, `←` et `→` pour changer d’image.
 
 </details>
 

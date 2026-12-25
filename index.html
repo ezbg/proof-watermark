@@ -2,7 +2,8 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Filigrane de preuves</title>
-<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures et masque les infos privées, directement dans le navigateur.">
+<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures et masque les infos privées, une par une ou par lots, directement dans le navigateur.">
+<meta name="claude:search" content="Éditeur web sombre qui pose un filigrane difficile à effacer sur des captures d'écran avant de les publier. On dépose des images ou un dossier entier, une détection de texte (OCR) repère mails, noms et IDs à masquer en signé, flou, pixels ou noir, on compare avec l'original, puis on télécharge en PNG, JPG ou ZIP. Un lot de plusieurs dizaines d'images se détecte et se masque en un clic. Tout se fait dans le navigateur. Aussi : watermark, protection d'image, anti vol de captures.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#17181b;--up:#212327;--ink:#f4f4f5;--soft:#a3a6ad;--line:#2c2e33}
@@ -26,6 +27,7 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 </style>
 <header><h1>Filigrane de preuves</h1>
 <button id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Ajouter</button><input id="file" type="file" accept="image/*" multiple hidden>
+<button id="dir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Dossier</button><input id="dirfile" type="file" webkitdirectory multiple hidden>
 <button id="zip">Tout en ZIP</button>
 <button id="save" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-4 5 5 5-5M5 20h14"/></svg>Télécharger</button></header>
 
@@ -40,10 +42,12 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .tools button{background:none;padding:0 13px}.tools button[aria-pressed=true]{background:var(--ink);color:#0e0f11}
 .foot{display:flex;gap:16px;align-items:center;padding:12px 20px;min-height:88px}
 #list{display:flex;gap:8px;overflow-x:auto;padding:4px}
-#list button{flex:none;width:56px;height:56px;min-height:0;padding:0;overflow:hidden;border-radius:9px;opacity:.6}
-#list button[aria-current=true]{opacity:1;outline:2px solid #fff;outline-offset:2px}
+#list button{flex:none;width:56px;height:56px;min-height:0;padding:0;overflow:hidden;border-radius:9px;position:relative}#list button:not([aria-current=true]) canvas{opacity:.6}
+#list button.new::after{content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;border-radius:50%;background:#ffc400;border:2px solid #0e0f11}
+#list button[data-n]::before{content:attr(data-n);position:absolute;left:3px;bottom:3px;z-index:1;padding:0 5px;border-radius:6px;background:#0e0f11;color:#fff;font-size:13px;line-height:18px}
+#list button[aria-current=true]{outline:2px solid #fff;outline-offset:2px}
 #list canvas{width:100%;height:100%;object-fit:cover;display:block}
-#msg{margin:0;font-size:14px;color:var(--soft);flex:1 1 180px}
+#msg{margin:0;font-size:14px;color:var(--soft);flex:1 1 180px;min-width:min(100%,260px)}
 @media(max-width:860px){.stage{height:54vh;padding:16px}.tools button{padding:0 11px}.foot{flex-wrap:wrap;padding:12px 16px}}
 </style>
 <main class="view" aria-label="Aperçu">
@@ -71,6 +75,8 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .chk input{appearance:none;width:44px;height:26px;border-radius:13px;background:#3a3d43;margin:0;position:relative;cursor:pointer;transition:background .15s}
 .chk input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:#fff;transition:transform .15s}
 .chk input:checked{background:#2f9e5b}.chk input:checked::after{transform:translateX(18px)}
+#lot{display:grid;gap:8px;padding-bottom:22px;border-bottom:1px solid var(--line)}#lot[hidden],#lot [hidden]{display:none}#lot .lab,#lot p{margin:0}
+#lbar{width:100%;height:6px;appearance:none;border:0;border-radius:3px;overflow:hidden;background:#3a3d43}#lbar::-webkit-progress-bar{background:#3a3d43}#lbar::-webkit-progress-value{background:#2f9e5b}#lbar::-moz-progress-bar{background:#2f9e5b}
 .note{margin:auto 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 #found[hidden]{display:none}#flist{display:grid;gap:4px;max-height:264px;overflow-y:auto;margin-bottom:10px;padding:3px}
 #flist button{justify-content:flex-start;padding:0 12px;font-weight:400;text-align:left}#flist b{flex:none;width:68px;font-weight:500;color:var(--soft)}
@@ -79,33 +85,50 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 @media(max-width:860px){.set{border-left:0;border-top:1px solid var(--line)}}
 </style>
 <aside class="set" aria-label="Réglages">
+<div id="lot" hidden><span class="lab" id="lcount"></span>
+<button id="lscan" class="go">Détecter et masquer partout</button>
+<button id="lcopy">Copier mes cadres partout</button>
+<button id="lclear">Tout retirer</button>
+<progress id="lbar" aria-label="Avancement du lot" hidden></progress><button id="lstop" hidden>Arrêter</button>
+<p class="hint" id="lstat" role="status"></p></div>
 <div id="found" hidden><span class="lab" id="fcount"></span><div id="flist"></div><button id="fall" class="go">Tout masquer</button><p class="hint">Clique aussi sur n'importe quel mot, symbole ou emoji encadré dans l'image. Relis toujours : la détection peut rater une info.</p></div>
 <div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
 <div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
-<div><span class="lab" id="l-mask">Style de masquage</span><div class="seg" id="mask" role="group" aria-labelledby="l-mask"><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
+<div><span class="lab" id="l-mask">Style de masquage</span><div class="seg" id="mask" role="group" aria-labelledby="l-mask"><button data-v="sign">Signé</button><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
 <div><span class="lab" id="l-force">Force</span><div class="seg" id="force" role="group" aria-labelledby="l-force"><button data-v="0">Léger</button><button data-v="1">Fort</button><button data-v="2">Maximum</button></div><p class="hint" id="fh"></p></div>
 <div><span class="lab" id="l-color">Couleur</span><div class="sw" id="color" role="group" aria-labelledby="l-color"></div></div>
 <div><span class="lab" id="l-fmt">Format</span><div class="seg" id="fmt" role="group" aria-labelledby="l-fmt"><button data-v="png">PNG</button><button data-v="jpg">JPG</button></div></div>
 <label class="chk" for="date">Date du jour<input id="date" type="checkbox" role="switch"></label>
 <button id="seed">Nouveau motif</button>
-<p class="note">Tes images restent sur ton appareil. Une IA peut toujours repeindre une image : renforce le montant, le pseudo et la date pour l'obliger à inventer.</p>
+<p class="note">Tes images restent sur ton appareil. Ce qui reste lisible peut être recopié par une IA : masque tout ce qui n'est pas utile, et ne poste jamais deux versions de la même preuve.</p>
 </aside>
 
 <script>
 {
 const $=i=>document.getElementById(i);
 const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
-const HINT=['Lecture très facile, mais plus simple à retoucher.','Bon équilibre pour une capture d\'écran.','Couvre beaucoup. À utiliser si la preuve reste lisible.'];
-const LV=[{s:.025,gy:3,p:.26,l:.14},{s:.03,gy:2.2,p:.36,l:.22},{s:.036,gy:1.7,p:.5,l:.34}];
-const AREA=4e6,SIDE=8000,KEY='filigrane-v2'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
-let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'blur'};
-try{const a=JSON.parse(localStorage.getItem('filigrane-v1')||'{}');delete a.color;o={...o,...a,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
-if(!LV[o.force])o.force=1;if(!COL.includes(o.color))o.color=COL[0];
-let cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
-const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const HINT=['Discret. Une IA l\'enlève plus facilement, à éviter pour une vraie preuve.','Marques claires et sombres, quelques coupures dans le texte.','Marques partout, et le texte de la preuve est coupé et relié par le motif.'];
+// s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
+const LV=[{s:.025,gy:3,d:0,p:.26,w:.16,k:0},{s:.028,gy:2.5,d:.3,p:.32,w:.24,k:.85},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
+const AREA=4e6,SIDE=8000,KEY='filigrane-v3'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
+let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:2,color:COL[0],fmt:'png',date:true,mask:'sign'};
+try{const a=JSON.parse(localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+if(!LV[o.force])o.force=2;if(!COL.includes(o.color))o.color=COL[0];
+let job=null,pool=null,cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));pool?.push(c);return c};
 const say=t=>$('msg').textContent=t;
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-const newId=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));return [...r].map((v,i)=>(i==4?'-':'')+A[v%A.length]).join('')};
+// Même image, même motif : superposer deux exports différents d'une preuve suffirait à effacer le filigrane.
+// Le sel reste sur cet appareil, sinon n'importe qui pourrait recalculer le motif avec ce code.
+let salt=Array.from({length:4},newSeed);
+try{const k='filigrane-sel',v=JSON.parse(localStorage.getItem(k)||'null');if(v?.length===4)salt=v;else localStorage.setItem(k,JSON.stringify(salt))}catch{}
+function stamp(it){
+  const px=new Uint32Array(it.img.getContext('2d').getImageData(0,0,it.img.width,it.img.height).data.buffer),h=salt.map(v=>v^it.turn);
+  for(let i=0;i<px.length;i++){const k=i&3;h[k]=Math.imul(h[k]^px[i],0x9E3779B1);h[k]^=h[k]>>>15}
+  for(let i=0;i<12;i++)h[i&3]=Math.imul(h[i&3]^h[(i+1)&3]^h[(i+1)&3]>>>13,0x85EBCA6B)^i;
+  const R=rng(h[1]^h[2]),A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';it.seed=h[0]^h[3];
+  it.id=Array.from({length:8},(_,i)=>(i==4?'-':'')+A[Math.floor(R()*A.length)]).join('');return it;
+}
 // Générateur pseudo aléatoire : même graine, même motif, donc l'aperçu est exactement le fichier exporté
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
@@ -121,7 +144,7 @@ function warper(R,S){
 }
 // Masque une zone. Un vrai flou ou une vraie mosaïque garde une trace du texte et peut être inversé :
 // ici le motif est tiré au hasard, seules deux couleurs moyennes (fond et texte) viennent de l'image.
-function veil(g,r,W,H,S){
+function veil(g,r,W,H,S,id){
   const x=Math.floor(r.x*W),y=Math.floor(r.y*H),w=Math.max(1,Math.min(W,Math.ceil((r.x+r.w)*W))-x),h=Math.max(1,Math.min(H,Math.ceil((r.y+r.h)*H))-y);
   if(r.s==='black'){g.fillStyle='#0b0c0d';g.fillRect(x,y,w,h);return}
   const d=g.getImageData(x,y,w,h).data,R=rng(r.k),bg=[0,0,0],fg=[0,0,0];let nb=0,nf=0;
@@ -129,6 +152,13 @@ function veil(g,r,W,H,S){
   for(let c=0;c<3;c++)bg[c]/=nb;
   for(let q=0;q<d.length;q+=4)if(Math.abs(d[q]-bg[0])+Math.abs(d[q+1]-bg[1])+Math.abs(d[q+2]-bg[2])>120){for(let c=0;c<3;c++)fg[c]+=d[q+c];nf++}
   const far=bg[0]+bg[1]+bg[2]>380?40:215;for(let c=0;c<3;c++)fg[c]=nf?fg[c]/nf:far;
+  if(r.s==='sign'){ // le nom du serveur prend la place de l'info : il n'y a plus rien à restaurer dessous
+    const n=(o.name.trim()||'MON SERVEUR').toUpperCase(),z=Math.max(7,h*.58),mix=t=>`rgb(${bg.map((v,c)=>Math.round(v+(fg[c]-v)*t))})`;
+    g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=mix(.16);g.fillRect(x,y,w,h);g.fillStyle=mix(.85);g.textBaseline='middle';g.textAlign='left';
+    g.font=`700 ${z}px Geist,Arial,sans-serif`;const one=g.measureText(n).width,k=Math.min(1,(w-z*.5)/one);
+    if(k<1){g.font=`700 ${z*k}px Geist,Arial,sans-serif`;g.textAlign='center';g.fillText(n,x+w/2,y+h/2)}
+    else for(let X=x+z*.3,i=0;X<x+w;i++){const q=i%2?id:n;g.fillText(q,X,y+h/2);X+=g.measureText(q).width+z*.6}
+    g.restore();return}
   const cell=Math.max(4,Math.min(h/4,S*.016)),nx=Math.max(2,Math.ceil(w/cell)),ny=Math.max(3,Math.ceil(h/cell)),m=mk(nx,ny),mx=m.getContext('2d'),I=mx.createImageData(nx,ny);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
     const band=Math.sin(Math.PI*(j+.5)/ny),t=band*(r.s==='blur'?.3+R()*.35:.08+R()*.72),q=(j*nx+i)*4;
@@ -137,11 +167,25 @@ function veil(g,r,W,H,S){
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=`rgb(${bg.map(Math.round)})`;g.fillRect(x,y,w,h);
   g.imageSmoothingEnabled=r.s==='blur';g.drawImage(m,x,y,w,h);g.restore();
 }
-function render(it){
-  const {img,seed,id,hide,boost}=it,W=img.width,H=img.height,S=Math.min(Math.sqrt(W*H),1.5*Math.min(W,H)),R=rng(seed),L=LV[o.force];
+// Trouve les zones de contenu (forts contrastes locaux) et la hauteur habituelle du texte
+function content(g,W,H,S){
+  const C=4,nx=Math.ceil(W/C),ny=Math.ceil(H/C),p=g.getImageData(0,0,W,H).data,on=new Uint8Array(nx*ny),runs=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let lo=255,hi=0;for(let b=0;b<=C;b+=2)for(let a=0;a<=C;a+=2){const v=p[(Math.min(H-1,j*C+b)*W+Math.min(W-1,i*C+a))*4+1];if(v<lo)lo=v;if(v>hi)hi=v}on[j*nx+i]=hi-lo>45}
+  for(let i=0;i<nx;i++)for(let j=0,n=0;j<=ny;j++)if(j<ny&&on[j*nx+i])n++;else{if(n>1)runs.push(n);n=0}
+  runs.sort((a,b)=>a-b);
+  const mask=mk(nx,ny),x=mask.getContext('2d'),I=x.createImageData(nx,ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(on[j*nx+i])for(let a=-1;a<2;a++){const u=i+a,v=j;if(u>=0&&v>=0&&u<nx&&v<ny)I.data[(v*nx+u)*4+3]=255}
+  x.putImageData(I,0,0);return{mask,size:Math.max(12,Math.min(S*.05,(runs[runs.length>>1]||4)*C*1.1))};
+}
+// Un rendu utilise une dizaine de grands calques : on les libère tout de suite, sinon un gros lot sature la mémoire
+function render(it,img=it.img){
+  const all=pool=[];let out;try{return out=compose(it,img)}finally{pool=null;for(const c of all)if(c!==out)c.width=0}
+}
+function compose(it,img){
+  const {seed,id,hide,boost}=it,W=img.width,H=img.height,S=Math.min(Math.sqrt(W*H),1.5*Math.min(W,H)),R=rng(seed),L=LV[o.force];
   const base=mk(W,H),g=base.getContext('2d',{willReadFrequently:true});
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(img,0,0,W,H);
-  for(const r of hide)veil(g,r,W,H,S);
+  for(const r of hide)veil(g,r,W,H,S,id);
 
   // Copie très basse définition : c'est elle qui remplace les pixels sous les lettres
   const cell=Math.max(8,S*.022),lo=mk(W/cell,H/cell),lg=lo.getContext('2d');
@@ -149,14 +193,18 @@ function render(it){
   lg.drawImage(s,0,0,lo.width,lo.height);
   const dg=mk(W,H),dx=dg.getContext('2d',{willReadFrequently:true});dx.imageSmoothingQuality='high';dx.drawImage(lo,0,0,W,H);
 
-  // Masque des textes
-  const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,o.date?today():''].filter(Boolean);
+  // Calque unique des marques. Alpha : pixels d'origine supprimés. Rouge : force de la couleur posée
+  const ink=v=>`rgb(${Math.round(255*Math.min(1,v))},0,0)`;
+  const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,'COPIE INTERDITE',o.date?today():''].filter(Boolean);
   let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,bend=warper(R,S);
   t.textBaseline=b.textBaseline='middle';b.textAlign='center';
   const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),fs=Math.max(10,S*L.s*(.92+R()*.16));
   t.save();t.translate(W/2,H/2);t.rotate(ang);
   for(let y=-D/2,n=Math.floor(R()*4);y<D/2;y+=fs*L.gy*(.94+R()*.12),n++)
-    for(let x=-D/2-R()*fs*12;x<D/2;){const w=parts[n++%parts.length];t.font=font(fs*(.95+R()*.1),w===name?800:500);t.fillText(w,x,y);x+=t.measureText(w).width+fs*(1.1+R()*.5)}
+    for(let x=-D/2-R()*fs*12;x<D/2;){const w=parts[n++%parts.length];t.font=font(fs*(.95+R()*.1),w===name?800:500);
+      // Mots sombres au trait, aussi foncés que le texte de la preuve : le contraste ne les sépare plus
+      if(R()<L.d){t.strokeStyle=ink(.6+R()*.35);t.lineWidth=Math.max(.9,fs*.036);t.strokeText(w,x,y)}else{t.fillStyle=ink(L.p*(.75+R()*.5));t.fillText(w,x,y)}
+      x+=t.measureText(w).width+fs*(1.1+R()*.5)}
   t.restore();
 
   // Grand tampon gravé : des lettres rayées laissent lire la preuve au travers. Répété sur les captures très longues
@@ -164,7 +212,7 @@ function render(it){
   b.font=font(bz);b.lineWidth=Math.max(1.2,bz*.022);b.lineJoin='round';
   const bw=b.measureText(name).width+bz*.5,sp=Math.max(4,bz*.085),ns=Math.max(1,Math.round(Math.max(W,H)/(1.5*Math.min(W,H))));
   for(let i=0;i<ns;i++){
-    const u=(i+.5)/ns,X=W>H?W*u:W/2,Y=W>H?H/2:H*u;
+    b.fillStyle=ink(L.p+.12);b.strokeStyle=ink(L.d?.9:.4);const u=(i+.5)/ns,X=W>H?W*u:W/2,Y=W>H?H/2:H*u;
     b.save();b.translate(X,Y);b.rotate(ba);b.fillText(name,0,0);
     b.globalCompositeOperation='destination-out';for(let y=-bz;y<bz;y+=sp)b.fillRect(-bw/2,y,bw,sp*.5);
     b.globalCompositeOperation='source-over';b.strokeText(name,0,0);b.restore();
@@ -173,45 +221,56 @@ function render(it){
   }
   m=bend(m);big=bend(big);
 
-  // Zones renforcées : microtexte serré dans un cadre arrondi
-  const zt=m.getContext('2d'),zb=big.getContext('2d');zb.textBaseline='middle';zb.lineJoin='round';let q=0;
-  for(const r of boost){
-    const X=r.x*W,Y=r.y*H,w=r.w*W,h=r.h*H,z=Math.max(9,Math.min(h*.3,S*.019)),f=()=>{const p=new Path2D();p.roundRect(X,Y,w,h,Math.min(z*.8,w/2,h/2));return p},P=f();
-    for(const c of [zt,zb]){c.save();c.globalCompositeOperation='destination-out';c.fill(P);c.restore()}
-    zb.save();zb.clip(P);
-    for(let y=Y+z*.7;y<Y+h+z;y+=z*1.3)for(let x=X-R()*z*8;x<X+w;){const p=parts[q++%parts.length];zb.font=font(z,p===name?800:600);zb.fillText(p,x,y);x+=zb.measureText(p).width+z*.6}
-    zb.restore();zb.lineWidth=Math.max(1.5,S*.002);zb.stroke(P);
+  // Trame de fond : chaque vague a sa propre force, et tout le fond est touché
+  const li=mk(W,H),l=li.getContext('2d');
+  const waves=(x,a,st,A,lw,style)=>{const w1=6.28/(S*(.35+R()*.25)),w2=6.28/(S*(.13+R()*.08)),p=R()*6.28;x.save();x.translate(W/2,H/2);x.rotate(a);x.lineWidth=lw;
+    for(let y=-D/2-A,i=0;y<D/2+A;y+=st*(.8+R()*.4),i++){x.strokeStyle=style();x.beginPath();for(let X=-D/2;X<=D/2+6;X+=6)x.lineTo(X,y+Math.sin(X*w1+p+i*.09)*A+Math.sin(X*w2+i*.16)*A*.3);x.stroke()}x.restore()};
+  waves(l,-ang*.7,S*(.012+R()*.004),S*(.02+R()*.015),Math.max(.8,S*.0012),()=>ink(L.w*(.6+R()*.8)));
+  if(L.k){
+    // Là où il y a du texte, des lignes le coupent (couleur du fond) et le relient (couleur du texte)
+    const {mask,size}=content(g,W,H,S),kc=mk(W,H),kx=kc.getContext('2d');
+    for(const a of [ang*.55,-ang*1.1])waves(kx,a,size*L.k*2,size*.35,Math.max(1,size*.085),()=>ink(R()<.62?0:.8));
+    kx.globalCompositeOperation='destination-in';kx.imageSmoothingEnabled=true;kx.drawImage(mask,0,0,W,H);l.drawImage(kc,0,0);
   }
+  l.drawImage(m,0,0);l.drawImage(big,0,0);
 
-  // Fines vagues parallèles façon billet de banque
-  const li=mk(W,H),l=li.getContext('2d');l.lineWidth=Math.max(.8,S*.001);
-  {const st=S*(.012+R()*.004),A=S*(.02+R()*.015),w1=6.28/(S*(.35+R()*.25)),w2=6.28/(S*(.13+R()*.08)),p=R()*6.28;
-  l.translate(W/2,H/2);l.rotate(-ang*.7);l.beginPath();
-  for(let y=-D/2-A,i=0;y<D/2+A;y+=st,i++)for(let x=-D/2;x<D/2;x+=6){const Y=y+Math.sin(x*w1+p+i*.09)*A+Math.sin(x*w2+i*.16)*A*.3;x===-D/2?l.moveTo(x,Y):l.lineTo(x,Y)}
-  l.stroke()}
-  // Opacité locale variable : aucune valeur unique à inverser
+  // Zones renforcées : microtexte serré dans un cadre arrondi
+  l.textBaseline='middle';l.lineJoin='round';let q=0;
+  for(const r of boost){
+    const X=r.x*W,Y=r.y*H,w=r.w*W,h=r.h*H,z=Math.max(9,Math.min(h*.3,S*.019)),P=new Path2D();P.roundRect(X,Y,w,h,Math.min(z*.8,w/2,h/2));
+    l.save();l.globalCompositeOperation='destination-out';l.fill(P);l.restore();
+    l.save();l.clip(P);
+    for(let y=Y+z*.7;y<Y+h+z;y+=z*1.3)for(let x=X-R()*z*8;x<X+w;){const p=parts[q++%parts.length];l.font=font(z,p===name?800:600);l.fillStyle=ink(L.p+R()*.35);l.fillText(p,x,y);x+=l.measureText(p).width+z*.6}
+    l.restore();l.strokeStyle=ink(.6);l.lineWidth=Math.max(1.5,S*.002);l.stroke(P);
+  }
+  // Teinte et opacité locales variables : aucune valeur unique à inverser
   const vr=mk(9,9),vg=vr.getContext('2d'),vd=vg.createImageData(9,9);for(let i=0;i<81;i++){vd.data[i*4]=R()*255;vd.data[i*4+3]=255}vg.putImageData(vd,0,0);
   const vf=mk(W,H),vx=vf.getContext('2d',{willReadFrequently:true});vx.drawImage(vr,0,0,W,H);
 
-  const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(m),B=px(big),N=px(li),V=px(vf);
+  const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(li),V=px(vf);
   const c=hex(o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
   for(let i=0;i<P.length;i+=4){
-    const lum=(Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11),T=lum>125?dk:lt,v=V[i]/255;
-    const a=M[i+3]/255,bb=B[i+3]/255,cov=Math.max(a,bb),push=Math.min(.85,(a*L.p+bb*(L.p+.1))*(.78+v*.44)),ln=N[i+3]/255*L.l*(1-cov)*(.7+v*.6),z=(R()-.5)*7;
+    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=v*.09,z=(R()-.5)*9;
     for(let j=0;j<3;j++){
-      let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les lettres
-      e+=(T[j]-e)*push;e+=(T[j]-e)*ln;P[i+j]=e+z;
+      let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les marques
+      e+=(T[j]-e)*tone;e+=(T[j]-e)*push;P[i+j]=e+z;
     }
   }
   g.putImageData(out,0,0);return base;
 }
 
 function draw(){
-  const it=items[cur],cv=$('cv');
-  for(const b of ['save','zip','undo','del','seed','cmp','t-scan','t-hide','t-boost'])$(b).disabled=!it;
+  const it=items[cur],cv=$('cv');lock();
   if(cmp){cmp=false;$('cmp').setAttribute('aria-pressed',false)}
   if(!it){cv.width=cv.height=1;shown=null;say('Dépose une image, colle une capture avec Ctrl+V, ou utilise le bouton.');return}
-  shown=render(it);paint();$('undo').disabled=!it.log.length;found();
+  if(!it.img){ // image du lot rangée en version compressée : on la rouvre
+    shown=null;cv.width=it.w;cv.height=it.h;found();lotui();
+    load(it).then(()=>{if(items[cur]===it&&!shown)draw()},()=>{if(items[cur]===it)say(`Impossible de rouvrir ${it.name}. Retire la puis ajoute la de nouveau.`)});return}
+  shown=render(it);it.seen=true;paint();lock();found();lotui();
+}
+function lock(){
+  const it=items[cur];for(const b of ['save','zip','undo','del','seed','cmp','t-scan','t-hide','t-boost'])$(b).disabled=!it;
+  if(it&&!it.log.length)$('undo').disabled=true;if(job)$('zip').disabled=true;if(job?.zip)for(const b of ['save','undo','del'])$(b).disabled=true;
 }
 function paint(){
   const cv=$('cv'),x=cv.getContext('2d');if(!shown)return;cv.width=shown.width;cv.height=shown.height;$('stage').classList.toggle('long',cv.height>cv.width*2.2);x.drawImage(cmp&&items[cur]?items[cur].img:shown,0,0,cv.width,cv.height);
@@ -222,21 +281,57 @@ function paint(){
 }
 let raf=0;const later=()=>{clearTimeout(raf);raf=setTimeout(draw,120)};
 const box=d=>({x:Math.min(d.a,d.c),y:Math.min(d.b,d.d),w:Math.abs(d.a-d.c),h:Math.abs(d.b-d.d)});
+const HOT=3,hot=[]; // seules quelques images restent décompressées (16 Mo chacune), les autres gardent leur fichier
+function keep(it,img){
+  it.img=img;if(!it.src)return;const i=hot.indexOf(it);if(i>=0)hot.splice(i,1);hot.push(it);
+  while(hot.length>HOT)hot.splice(hot.findIndex(h=>h!==items[cur]),1)[0].img=null;
+}
+async function decode(src){
+  const bm=await createImageBitmap(src),k=Math.min(1,Math.sqrt(AREA/(bm.width*bm.height)),SIDE/Math.max(bm.width,bm.height)),c=mk(bm.width*k,bm.height*k),x=c.getContext('2d');
+  x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close();return c;
+}
+async function load(it){const img=it.img??await(it.opening??=decode(it.src).finally(()=>it.opening=null));keep(it,img);return img}
+function show(i,focus){cur=i;drag=null;thumbs();if(focus)items[cur].el.focus();draw();info();if(tool==='scan')scan(items[cur])}
+function thumb(it){
+  const b=document.createElement('button'),c=mk(152,152),k=Math.max(152/it.w,152/it.h);
+  c.getContext('2d').drawImage(it.img,0,0,it.w*k,it.h*k);b.append(c);b.title=it.name;b.onclick=()=>show(items.indexOf(it),true);return b;
+}
 function thumbs(){
-  $('list').replaceChildren(...items.map((it,i)=>{const b=document.createElement('button'),c=mk(152,152),k=Math.max(152/it.img.width,152/it.img.height);
-    c.getContext('2d').drawImage(it.img,0,0,it.img.width*k,it.img.height*k);b.append(c);b.title=it.name;b.setAttribute('aria-label',it.name);b.setAttribute('aria-current',i===cur);b.onclick=()=>{cur=i;drag=null;thumbs();$('list').children[i].focus();draw();info();if(tool==='scan')scan(items[cur])};return b}));
+  const l=$('list');if(l.children.length!==items.length||items.some((it,i)=>l.children[i]!==it.el))l.replaceChildren(...items.map(it=>it.el));
+  const e=items[cur]?.el;if(e){const a=e.offsetLeft-l.offsetLeft;if(a<l.scrollLeft+60)l.scrollLeft=a-60;else if(a+116>l.scrollLeft+l.clientWidth)l.scrollLeft=a+116-l.clientWidth}
+  lotui();
 }
-const info=()=>{const it=items[cur];if(it)say(it.demo?'Image d\'exemple fictive. Ajoute les tiennes pour la remplacer.':`${it.name} : numéro ${it.id}`)};
-const item=(img,name,demo)=>({img,name,demo,seed:newSeed(),id:newId(),hide:[],boost:[],log:[]});
+// Panneau du lot et état de chaque vignette
+function lotui(){
+  items.forEach((it,i)=>{const n=it.hide.length,e=it.el;e.classList.toggle('new',!it.seen);if(n)e.dataset.n=n;else delete e.dataset.n;
+    e.setAttribute('aria-current',i===cur);e.setAttribute('aria-label',`${it.name}${n?`, ${n} masque(s)`:''}${it.seen?'':', à relire'}`)});
+  $('lot').hidden=items.length<2&&!job;const left=items.filter(i=>!i.seen).length;
+  $('lcount').textContent=`Lot de ${items.length} images${left?`, ${left} à relire`:', tout est relu'}`;
+  for(const b of ['lscan','lcopy','lclear'])$(b).hidden=!!job;if(!job)$('lcopy').hidden=!frames(items[cur]).length;
+  $('lstop').hidden=$('lbar').hidden=!job;
+}
+const info=()=>{const it=items[cur];if(it)say(it.demo?'Image d\'exemple fictive. Ajoute les tiennes, ou un dossier entier, pour la remplacer.':`${items.length>1?`${cur+1} sur ${items.length}, `:''}${it.name} : numéro ${it.id}`)};
+const item=(img,name,demo,src)=>{const it=stamp({img,name,demo,src,w:img.width,h:img.height,turn:0,hide:[],boost:[],log:[]});it.key=it.id;it.el=thumb(it);return it};
+const PIC=/\.(png|jpe?g|webp|gif|bmp|avif|hei[cf]|tiff?)$/i,few=l=>l.slice(0,3).join(', ')+(l.length>3?` et ${l.length-3} autre(s)`:'');
 async function add(files){
-  const ok=[],bad=[];if(files.length)say(`Ouverture de ${files.length} image(s)…`);
+  const ok=[],bad=[],keys=new Set(items.map(i=>i.key));let twin=0,n=0;
   for(const f of files){
-    if(!f.type.startsWith('image/')){bad.push(f.name);continue}
-    try{const bm=await createImageBitmap(f),k=Math.min(1,Math.sqrt(AREA/(bm.width*bm.height)),SIDE/Math.max(bm.width,bm.height)),c=mk(bm.width*k,bm.height*k),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close();ok.push(item(c,f.name||'capture'))}catch{bad.push(f.name||'capture')}
+    say(`Ouverture de l'image ${++n} sur ${files.length}`);
+    // Les octets sont copiés : le lot reste utilisable si le fichier est déplacé ou supprimé entre temps
+    try{if(f.type&&!f.type.startsWith('image/'))throw 0;const src=new Blob([await f.arrayBuffer()],{type:f.type}),it=item(await decode(src),f.name||'capture',false,src);
+      if(keys.has(it.key)){twin++;continue}keys.add(it.key);keep(it,it.img);ok.push(it)}catch{bad.push(f.name||'capture')}
   }
-  if(ok.length){drag=null;items=items.filter(i=>!i.demo);cur=items.length;items.push(...ok);thumbs();draw();info();if(tool==='scan')scan(items[cur])}
-  if(bad.length)say(`Impossible d'ouvrir ${bad.join(', ')}. Fichier abîmé, trop grand ou format non géré : enregistre le en PNG, JPG ou WebP (pour une photo HEIC d'iPhone, exporte la en JPG).`);
+  if(ok.length){items=items.filter(i=>!i.demo);items.push(...ok);show(items.length-ok.length)}
+  const t=[ok.length>1&&`${ok.length} images ajoutées.`,twin&&`${twin} doublon(s) ignoré(s).`,bad.length&&`Impossible d'ouvrir ${few(bad)}. Fichier abîmé, trop grand ou format non géré : enregistre le en PNG, JPG ou WebP (pour une photo HEIC d'iPhone, exporte la en JPG).`].filter(Boolean);
+  if(t.length)say(t.join(' '));else if(!files.length)say('Aucune image dans ce dossier.');
 }
+// Contenu d'un dossier déposé, sous dossiers compris
+async function walk(e){
+  if(e.isFile)return[await new Promise((r,j)=>e.file(r,j))];
+  const d=e.createReader(),all=[],out=[];for(;;){const l=await new Promise((r,j)=>d.readEntries(r,j));if(!l.length)break;all.push(...l)}
+  for(const x of all.sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true})))out.push(...await walk(x));return out;
+}
+const pics=l=>l.filter(f=>f.type.startsWith('image/')||PIC.test(f.name));
 function demo(){
   const c=mk(1280,860),x=c.getContext('2d'),f=(s,w=500)=>x.font=`${w} ${s}px Geist,Arial,sans-serif`,T=(s,X,Y,k,z,w,a='left')=>{x.fillStyle=k;f(z,w);x.textAlign=a;x.fillText(s,X,Y)};
   x.fillStyle='#eef0f3';x.fillRect(0,0,1280,860);x.fillStyle='#fff';x.beginPath();x.roundRect(90,70,1100,720,28);x.fill();
@@ -337,25 +432,31 @@ function leftovers(p,W,H,words,med){
   }
   return out;
 }
-async function scan(it){
-  if(it.boxes||it.busy)return found();
-  it.busy=true;found();
+// Une image à la fois : l'image ouverte passe juste après celle en cours, même pendant un lot
+let chain=Promise.resolve();
+function scan(it){
+  found();if(!it||it.boxes)return Promise.resolve();
+  if(items[cur]===it)say('Préparation de la lecture, quelques secondes la première fois.');
+  return it.job??=chain=chain.then(()=>items.includes(it)&&read(it)).finally(()=>it.job=null);
+}
+async function read(it){
   try{
-    say('Préparation de la lecture, quelques secondes la première fois.');const w=await ocr();
+    const w=await ocr(),img=await load(it);
     // Agrandit les petits textes et passe les captures sombres en noir sur blanc
-    const W=it.img.width,H=it.img.height,k=Math.min(2,Math.sqrt(9e6/(W*H))),c=mk(W*k,H*k),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(it.img,0,0,c.width,c.height);
-    const d=x.getImageData(0,0,c.width,c.height),p=d.data;let s=0;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=p[i+1]=p[i+2]=g;s+=g}
+    const W=it.w,H=it.h,k=Math.min(2,Math.sqrt(9e6/(W*H))),c=mk(W*k,H*k),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(img,0,0,c.width,c.height);
+    const W2=c.width,H2=c.height,d=x.getImageData(0,0,W2,H2),p=d.data;let s=0;for(let i=0;i<p.length;i+=4){const g=p[i]*.3+p[i+1]*.59+p[i+2]*.11;p[i]=p[i+1]=p[i+2]=g;s+=g}
     if(s/(p.length/4)<110)for(let i=0;i<p.length;i+=4)p[i]=p[i+1]=p[i+2]=255-p[i];x.putImageData(d,0,0);
-    prog=v=>{if(items[cur]===it)say(`Lecture du texte : ${Math.round(v*100)} %`)};
-    const {data}=await limit(w.recognize(c),120);
+    prog=v=>{if(items[cur]===it&&tool==='scan')say(`Lecture du texte : ${Math.round(v*100)} %`)};
+    const {data}=await limit(w.recognize(c),120);c.width=0;
     let words=data.words.filter(v=>v.text.trim()).map(v=>({t:v.text.trim(),low:v.confidence<40,x:v.bbox.x0,y:v.bbox.y0,w:v.bbox.x1-v.bbox.x0,h:v.bbox.y1-v.bbox.y0}));
     const hs=words.filter(w=>!w.low).map(w=>w.h).sort((a,b)=>a-b),med=hs[hs.length>>1]||24*k;
     words=words.filter(w=>!w.low||(w.h<med*3&&w.h>med*.2)); // lectures fantômes sur les images
-    words.push(...leftovers(p,c.width,c.height,words,med));
-    it.boxes=analyse(words).map(b=>{const q=Math.max(3,b.h*.22),x=Math.max(0,b.x-q),y=Math.max(0,b.y-q);return{...b,x:x/c.width,y:y/c.height,w:Math.min(c.width-x,b.w+2*q)/c.width,h:Math.min(c.height-y,b.h+2*q)/c.height}});
-  }catch(e){console.warn(e);engine?.then(w=>w.terminate(),()=>{});engine=null;if(tool==='scan')pick('scan'); // moteur bloqué ou absent : le prochain clic repart de zéro
-    say((e?.src==='ocr-fra.js'?'Le fichier ocr-fra.js est introuvable : garde le dans le même dossier que index.html.':e?.src||!navigator.onLine?'Le moteur de lecture n\'a pas pu être téléchargé. Vérifie ta connexion puis reclique sur Détecter.':'La détection a échoué. Reclique sur Détecter pour réessayer.')+' Tu peux aussi utiliser Masquer pour tracer les cadres à la main.')}
-  it.busy=false;if(items[cur]===it&&it.boxes){found();if(tool==='scan'){paint();tell()}}
+    words.push(...leftovers(p,W2,H2,words,med));
+    it.boxes=analyse(words).map(b=>{const q=Math.max(3,b.h*.22),x=Math.max(0,b.x-q),y=Math.max(0,b.y-q);return{...b,x:x/W2,y:y/H2,w:Math.min(W2-x,b.w+2*q)/W2,h:Math.min(H2-y,b.h+2*q)/H2}});
+  }catch(e){console.warn(e);engine?.then(w=>w.terminate(),()=>{});engine=null; // moteur bloqué ou absent : le prochain clic repart de zéro
+    it.err=(e?.src==='ocr-fra.js'?'Le fichier ocr-fra.js est introuvable : garde le dans le même dossier que index.html.':e?.src||!navigator.onLine?'Le moteur de lecture n\'a pas pu être téléchargé. Vérifie ta connexion puis reclique sur Détecter.':'La détection a échoué. Reclique sur Détecter pour réessayer.')+' Tu peux aussi utiliser Masquer pour tracer les cadres à la main.';
+    if(items[cur]===it){if(tool==='scan')pick('scan');say(it.err)}}
+  if(items[cur]===it&&it.boxes){found();if(tool==='scan'){paint();tell()}}
 }
 // Annuler remet l'état d'avant, y compris après « révéler » ou un changement de style
 const snap=it=>it.log.push({hide:[...it.hide],boost:[...it.boost],style:it.hide.map(m=>m.s)});
@@ -363,7 +464,7 @@ const isOn=(it,b)=>!!b.m&&it.hide.includes(b.m);
 const tell=()=>{const n=items[cur].boxes.filter(b=>b.kind).length;say(n?`${n} info(s) à vérifier. Clique sur une case pour la masquer ou la révéler.`:'Rien de suspect trouvé. Clique sur un mot pour le masquer.')};
 function toggle(it,bs,on){
   snap(it);for(const b of bs){if(isOn(it,b)===on)continue;if(!on)it.hide.splice(it.hide.indexOf(b.m),1);else{b.m??={x:b.x,y:b.y,w:b.w,h:b.h,k:newSeed()};b.m.s=o.mask;it.hide.push(b.m)}}
-  draw();
+  if(items[cur]===it)draw();else{it.seen=false;lotui()}
 }
 function found(){
   const it=items[cur],bs=it?.boxes?.filter(b=>b.kind)||[];$('found').hidden=!(tool==='scan'&&bs.length);if($('found').hidden)return;
@@ -385,19 +486,69 @@ const CT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>
 const crc=u=>{let c=~0;for(const v of u)c=CT[(c^v)&255]^c>>>8;return~c>>>0};
 function zip(fs){
   const out=[],cd=[];let off=0,cs=0;
-  for(const {n,u} of fs){
-    const nb=new TextEncoder().encode(n),h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46)),k=crc(u);
-    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,33,true);h.setUint32(14,k,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nb.length,true);
-    e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(14,33,true);e.setUint32(16,k,true);e.setUint32(20,u.length,true);e.setUint32(24,u.length,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
-    out.push(h.buffer,nb,u);cd.push(e.buffer,nb);off+=30+nb.length+u.length;cs+=46+nb.length;
+  for(const {n,b,k,len} of fs){
+    const nb=new TextEncoder().encode(n),h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,33,true);h.setUint32(14,k,true);h.setUint32(18,len,true);h.setUint32(22,len,true);h.setUint16(26,nb.length,true);
+    e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(14,33,true);e.setUint32(16,k,true);e.setUint32(20,len,true);e.setUint32(24,len,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
+    out.push(h.buffer,nb,b);cd.push(e.buffer,nb);off+=30+nb.length+len;cs+=46+nb.length;
   }
   const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,fs.length,true);z.setUint16(10,fs.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
   return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
 }
 // Un cadre tracé au clavier mais pas validé se voit dans l'aperçu : il doit être dans l'export
-async function run(btn,fn){if(drag&&!commit())return;btn.disabled=true;try{await fn()}catch{if(tool)pick(tool);if(cmp)$('cmp').click();say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}btn.disabled=!items.length}
-$('save').onclick=()=>run($('save'),async()=>{const it=items[cur];await give(fname(it),await blob(render(it)));say(`Prêt : ${fname(it)}`)});
-$('zip').onclick=()=>run($('zip'),async()=>{const fs=[],all=[...items];for(const it of all){say(`Image ${fs.length+1} sur ${all.length}`);await new Promise(r=>setTimeout(r));fs.push({n:fname(it),u:new Uint8Array(await(await blob(render(it))).arrayBuffer())})}await give('preuves.zip',zip(fs));say(`${fs.length} image(s) dans preuves.zip`)});
+async function run(btn,fn){if(drag&&!commit())return;btn.disabled=true;try{await fn()}catch{if(tool)pick(tool);if(cmp)$('cmp').click();say('Téléchargement annulé ou bloqué. Fais un clic droit sur l\'aperçu puis « Enregistrer l\'image ».')}lock()}
+$('save').onclick=()=>run($('save'),async()=>{const it=items[cur];await give(fname(it),await blob(render(it,await load(it))));say(`Prêt : ${fname(it)}`)});
+// Travail long sur tout le lot : avancement, temps restant, arrêt. Pendant un ZIP les réglages sont figés
+async function batch(zip,fn){
+  if(job)return;const me=job={zip,stop:false,t:performance.now()};if(tool==='hide'||tool==='boost')if(zip)pick(tool);
+  const froz=[$('stage'),document.querySelector('.tools'),...[...document.querySelector('.set').children].filter(e=>e.id!=='lot')];
+  if(zip)froz.forEach(e=>e.inert=true);$('lstop').disabled=false;$('lstop').textContent='Arrêter';$('lstat').textContent='';lock();lotui();
+  try{$('lstat').textContent=await fn(me)}catch(e){$('lstat').textContent='';throw e}finally{job=null;froz.forEach(e=>e.inert=false);lock();lotui()}
+}
+function step(me,i,n,what){
+  const s=(performance.now()-me.t)/1e3/i*(n-i);$('lbar').max=n;$('lbar').value=i;
+  const t=`${what} : image ${i+1} sur ${n}${i>1&&s>15?s>90?`, encore ${Math.round(s/60)} min environ`:`, encore ${Math.ceil(s/10)*10} s environ`:''}`;$('lstat').textContent=t;return t;
+}
+$('lstop').onclick=()=>{if(!job)return;job.stop=true;$('lstop').disabled=true;$('lstop').textContent='Arrêt après cette image'};
+$('lscan').onclick=()=>batch(false,async me=>{
+  const all=[...items],none=[],bad=[];let hid=0,done=0,row=0,err='';
+  for(const [i,it] of all.entries()){
+    if(me.stop)break;if(!items.includes(it))continue;step(me,i,all.length,'Détection');await scan(it);if(!items.includes(it))continue;
+    if(!it.boxes){bad.push(it.name);err=it.err;if(++row>1)break;continue} // deux échecs de suite : le moteur ne répond pas
+    row=0;done++;const bs=it.boxes.filter(b=>b.kind&&!b.m);if(bs.length)toggle(it,bs,true);hid+=bs.length; // ce que tu as révélé à la main le reste
+    if(!it.boxes.some(b=>b.kind))none.push(it.name);
+  }
+  if(!done&&err)return err;
+  return [me.stop?'Arrêté. Relance pour finir.':row>1?err:'',`${hid} info(s) masquée(s) dans ${done} image(s).`,none.length&&`Rien trouvé dans ${few(none)}.`,bad.length&&row<2&&`Lecture impossible : ${few(bad)}.`,'La détection peut rater une info : ouvre chaque image à point jaune.'].filter(Boolean).join(' ');
+});
+// Cadres tracés à la main (hors détection), réutilisables sur des captures de même taille
+const frames=it=>it?[...it.hide.filter(m=>!it.boxes?.some(b=>b.m===m)).map(m=>['hide',m]),...it.boost.map(m=>['boost',m])]:[];
+$('lcopy').onclick=()=>{
+  const it=items[cur],fr=frames(it),same=items.filter(i=>i!==it&&i.w===it.w&&i.h===it.h),rest=items.length-1-same.length;
+  for(const t of same){const add=fr.filter(([k,m])=>!t[k].some(v=>v.x===m.x&&v.y===m.y&&v.w===m.w&&v.h===m.h));if(!add.length)continue;
+    snap(t);for(const [k,m] of add)t[k].push(k==='hide'?{...m,k:newSeed()}:{...m});t.seen=false}
+  lotui();$('lstat').textContent=(same.length?`${fr.length} cadre(s) copié(s) sur ${same.length} image(s).`:'Aucun cadre copié.')+(rest?` ${rest} image(s) d'une autre taille non modifiée(s).`:'')+(same.length?' Relis les : l\'info peut être ailleurs.':'');
+};
+let sure=0;$('lclear').onclick=()=>{
+  const b=$('lclear'),reset=()=>{clearTimeout(sure);sure=0;b.textContent='Tout retirer'};
+  if(!sure){b.textContent=`Confirmer : retirer ${items.length} images`;sure=setTimeout(reset,4000);return}
+  reset();if(tool)pick(tool);items=[];cur=0;drag=null;$('lstat').textContent='';thumbs();draw();
+};
+const PART=1.5e9; // au delà, le lot est coupé en plusieurs ZIP : le format s'arrête à 4 Go
+$('zip').onclick=()=>run($('zip'),()=>batch(true,async me=>{
+  const all=[...items],pad=String(all.length).length,bad=[],raw=all.filter(i=>!i.seen).length;let fs=[],size=0,part=0,n=0;
+  const flush=async more=>{const name=part||more?`preuves-${++part}.zip`:'preuves.zip';say(`Enregistrement de ${name}`);await give(name,zip(fs));fs=[];size=0};
+  for(const [i,it] of all.entries()){
+    if(me.stop){const t=part?`Arrêté après ${part} ZIP.`:'Arrêté, aucun ZIP créé.';say(t);return t}
+    say(step(me,i,all.length,'Export'));await new Promise(r=>setTimeout(r));
+    let img;try{img=await load(it)}catch{bad.push(it.name);continue}
+    const c=render(it,img),b=await blob(c);c.width=0;
+    if(fs.length&&size+b.size>PART)await flush(true);
+    fs.push({n:`${all.length>1?String(i+1).padStart(pad,'0')+'_':''}${fname(it)}`,b,k:crc(new Uint8Array(await b.arrayBuffer())),len:b.size});size+=b.size;n++;
+  }
+  if(fs.length)await flush(false);
+  const t=[`${n} image(s) dans ${part?part+' fichiers ZIP':'preuves.zip'}.`,bad.length&&`Non exportée(s) : ${few(bad)}.`,raw&&`${raw} image(s) jamais relue(s) : vérifie les avant de publier.`].filter(Boolean).join(' ');say(t);return t;
+}));
 
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
 function sync(){
@@ -411,9 +562,11 @@ $('mask').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.mask=b.d
 $('name').value=o.name;$('link').value=o.link;$('date').checked=o.date;
 for(const k of ['name','link'])$(k).oninput=()=>{o[k]=$(k).value;store();later()};
 $('date').onchange=()=>{o.date=$('date').checked;store();draw()};
-$('seed').onclick=()=>{const it=items[cur];it.seed=newSeed();it.id=newId();draw();info()};
+$('seed').onclick=()=>{const it=items[cur];it.turn=newSeed();stamp(it);draw();say(`Nouveau motif, numéro ${it.id}. Si tu as déjà posté cette preuve, garde l'ancienne : deux motifs superposés s'effacent plus facilement.`)};
 $('add').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';await add(fs)};
+$('dir').hidden=!('webkitdirectory' in $('dirfile'));$('dir').onclick=()=>$('dirfile').click();
+$('dirfile').onchange=async e=>{const fs=pics([...e.target.files]).sort((a,b)=>a.webkitRelativePath.localeCompare(b.webkitRelativePath,'fr',{numeric:true}));e.target.value='';await add(fs)};
 const KEYS='Au clavier : place toi sur l\'image, flèches pour déplacer le cadre, Maj et flèches pour l\'agrandir, Entrée pour valider.';
 const pick=t=>{tool=tool===t?null:t;$('t-scan').setAttribute('aria-pressed',tool==='scan');$('t-hide').setAttribute('aria-pressed',tool==='hide');$('t-boost').setAttribute('aria-pressed',tool==='boost');drag=null;const box=tool==='hide'||tool==='boost';cv.classList.toggle('draw',box);cv.tabIndex=box?0:-1;cv.style.cursor='';paint();found();
   if(tool==='scan'){const it=items[cur];if(it.boxes)tell();scan(it)}
@@ -422,11 +575,11 @@ $('t-scan').onclick=()=>pick('scan');$('fall').onclick=()=>{const it=items[cur],
 $('t-hide').onclick=()=>pick('hide');$('t-boost').onclick=()=>pick('boost');
 $('cmp').onclick=()=>{cmp=!cmp;$('cmp').setAttribute('aria-pressed',cmp);paint();if(cmp)say('Original, sans filigrane.');else info()};
 $('undo').onclick=()=>{const it=items[cur],e=it.log.pop();if(e){e.hide.forEach((m,i)=>m.s=e.style[i]);it.hide=e.hide;it.boost=e.boost}draw()};
-$('del').onclick=()=>{items.splice(cur,1);cur=Math.max(0,cur-1);if(!items.length&&tool)pick(tool);thumbs();draw();found();info();if(tool==='scan')scan(items[cur])};
+$('del').onclick=()=>{items.splice(cur,1);cur=Math.max(0,cur-1);if(!items.length&&tool)pick(tool);drag=null;thumbs();draw();found();info();if(tool==='scan')scan(items[cur])};
 const cv=$('cv'),pos=e=>{const r=cv.getBoundingClientRect(),f=v=>Math.min(1,Math.max(0,v));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
 const hit=e=>{const[a,b]=pos(e);return items[cur]?.boxes?.filter(r=>a>=r.x&&a<=r.x+r.w&&b>=r.y&&b<=r.y+r.h).sort((p,q)=>p.w*p.h-q.w*q.h)[0]};
-cv.onclick=e=>{if(tool!=='scan')return;const h=hit(e);if(h)toggle(items[cur],[h],!isOn(items[cur],h))};
-cv.onpointerdown=e=>{if(!tool||tool==='scan'||e.button)return;const[a,b]=pos(e);drag={a,b,c:a,d:b};cv.setPointerCapture(e.pointerId)};
+cv.onclick=e=>{if(tool!=='scan'||!shown)return;const h=hit(e);if(h)toggle(items[cur],[h],!isOn(items[cur],h))};
+cv.onpointerdown=e=>{if(!shown||!tool||tool==='scan'||e.button)return;const[a,b]=pos(e);drag={a,b,c:a,d:b};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(tool==='scan')cv.style.cursor=hit(e)?'pointer':'';if(!drag||drag.key)return;[drag.c,drag.d]=pos(e);paint()};
 // Le seuil est en pixels d'écran : une ligne fine sur une longue capture doit bien être masquée
 function commit(){
@@ -437,7 +590,7 @@ function commit(){
 }
 cv.onpointerup=()=>{if(drag&&!drag.key)commit()};
 cv.onkeydown=e=>{
-  if(tool!=='hide'&&tool!=='boost')return;const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!shown||tool!=='hide'&&tool!=='boost')return;const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(v){e.preventDefault();drag??={a:.4,b:.46,c:.6,d:.54,key:true};const f=(p,q,t)=>{const n=t*.01;if(e.shiftKey)drag[q]=Math.min(1,Math.max(drag[p]+.01,drag[q]+n));else if(drag[p]+n>=0&&drag[q]+n<=1){drag[p]+=n;drag[q]+=n}};f('a','c',v[0]);f('b','d',v[1]);paint()}
   else if(e.key==='Enter'&&drag){e.preventDefault();commit()}
 };
@@ -446,10 +599,16 @@ cv.oncontextmenu=e=>{if(cmp){e.preventDefault();say('Aperçu Original : rien n\'
 cv.onpointercancel=()=>{drag=null;paint()};
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(drag){drag=null;paint()}else if(tool)pick(tool)}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input[type=text]')&&!$('undo').disabled){e.preventDefault();$('undo').click()}});
+// Flèches gauche et droite : image précédente ou suivante, sauf pendant le tracé d'un cadre
+addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(!d||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||drag||e.target===cv||e.target.matches('input')||!items[cur+d])return;e.preventDefault();show(cur+d,e.target.closest('#list'))});
+$('list').addEventListener('wheel',e=>{const l=$('list');if(e.deltaX||l.scrollWidth<=l.clientWidth)return;e.preventDefault();l.scrollLeft+=e.deltaY},{passive:false});
 addEventListener('paste',e=>{const fs=[...e.clipboardData.files];if(fs.length){e.preventDefault();add(fs)}});
 addEventListener('dragover',e=>{e.preventDefault();$('stage').classList.add('over')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('stage').classList.remove('over')});
-addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('over');add([...e.dataTransfer.files])});
+addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('over');
+  const files=[...e.dataTransfer.files],en=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean);
+  if(!en.some(x=>x.isDirectory)){if(files.length)add(files);return}
+  (async()=>{const out=[];for(const x of en){const l=await walk(x);out.push(...x.isDirectory?pics(l):l)}await add(out)})().catch(()=>say('Impossible de lire ce dossier. Utilise le bouton Dossier.'))});
 
 items=[demo()];sync();thumbs();draw();info();
 document.fonts?.load('800 40px Geist').then(()=>document.fonts.load('500 40px Geist')).then(()=>{if(items[0]?.demo&&!items[0].log.length){items[0]=demo();thumbs()}draw();info()},()=>{});
