@@ -2,8 +2,8 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Filigrane de preuves</title>
-<meta name="description" content="Pose un filigrane difficile à effacer sur tes captures et masque les infos privées, une par une ou par lots, directement dans le navigateur.">
-<meta name="claude:search" content="Éditeur web sombre qui pose un filigrane difficile à effacer sur des captures d'écran avant de les publier. On dépose des images ou un dossier entier, une détection de texte (OCR) repère mails, noms et IDs à masquer en signé, flou, pixels ou noir, on compare avec l'original, puis on télécharge en PNG, JPG ou ZIP. Un lot de plusieurs dizaines d'images se détecte et se masque en un clic. Tout se fait dans le navigateur. Aussi : watermark, protection d'image, anti vol de captures.">
+<meta name="description" content="Pose un filigrane aux couleurs de ton serveur sur tes captures et masque les infos privées, une par une ou par lots, directement dans le navigateur.">
+<meta name="claude:search" content="Éditeur web sombre qui pose un filigrane difficile à effacer sur des captures d'écran avant de les publier. On ajoute le logo de son serveur : il est détouré et ses couleurs donnent le style du filigrane. On dépose des images ou un dossier entier, une détection de texte (OCR) repère mails, noms et IDs à masquer en signé, flou, pixels ou noir, on compare avec l'original, puis on télécharge en PNG, JPG ou ZIP. Un lot de plusieurs dizaines d'images se détecte et se masque en un clic. Tout se fait dans le navigateur. Aussi : watermark, protection d'image, anti vol de captures.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Geist:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#17181b;--up:#212327;--ink:#f4f4f5;--soft:#a3a6ad;--line:#2c2e33}
@@ -68,8 +68,9 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .set input[type=text]{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px;font-size:16px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg button{background:none;color:var(--soft);padding:0 4px;border-radius:9px}.seg button[aria-pressed=true]{background:#34373d;color:var(--ink)}
+.logo{display:flex;gap:8px}#lgpick{flex:1;justify-content:flex-start;padding:8px 14px 8px 8px;text-align:left;border:1px dashed #4a4d54;background:var(--bg)}#logobox.over #lgpick{border-color:#fff}#lgcv{width:56px;height:56px;flex:none}#lgdel{width:44px;padding:0;height:auto}#lgdel[hidden],#lgmode[hidden]{display:none}#lgmode{margin-top:8px}
 .hint{margin:8px 0 0;font-size:14px;color:var(--soft)}
-.sw{display:flex;gap:10px}.sw button{width:44px;padding:0;border-radius:50%;background:var(--c)!important}
+.sw{display:flex;flex-wrap:wrap;gap:10px}.sw button{width:44px;padding:0;border-radius:50%;background:var(--c)!important}
 .sw button[aria-pressed=true]{outline:2px solid #fff;outline-offset:3px}
 .set .chk{display:flex;justify-content:space-between;align-items:center;min-height:44px;margin:0;color:var(--ink);cursor:pointer}
 .chk input{appearance:none;width:44px;height:26px;border-radius:13px;background:#3a3d43;margin:0;position:relative;cursor:pointer;transition:background .15s}
@@ -92,6 +93,11 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 <progress id="lbar" aria-label="Avancement du lot" hidden></progress><button id="lstop" hidden>Arrêter</button>
 <p class="hint" id="lstat" role="status"></p></div>
 <div id="found" hidden><span class="lab" id="fcount"></span><div id="flist"></div><button id="fall" class="go">Tout masquer</button><p class="hint">Clique aussi sur n'importe quel mot, symbole ou emoji encadré dans l'image. Relis toujours : la détection peut rater une info.</p></div>
+<div id="logobox"><span class="lab" id="l-logo">Logo de ton serveur</span>
+<div class="logo"><button id="lgpick" aria-labelledby="l-logo lgtxt"><canvas id="lgcv" width="112" height="112" aria-hidden="true"></canvas><span id="lgtxt"></span></button><button id="lgdel" aria-label="Retirer le logo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<input id="lgfile" type="file" accept="image/*" hidden>
+<div class="seg" id="lgmode" role="group" aria-label="Forme du logo" hidden><button data-v="cut">Détouré</button><button data-v="round">Rond</button></div>
+<p class="hint" id="lghint" role="status"></p></div>
 <div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
 <div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
 <div><span class="lab" id="l-mask">Style de masquage</span><div class="seg" id="mask" role="group" aria-labelledby="l-mask"><button data-v="sign">Signé</button><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
@@ -106,15 +112,15 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 <script>
 {
 const $=i=>document.getElementById(i);
-const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
+const COL=['#ffd500','#e8251a','#0a5cff','#7a2cf0','#00824a'];
 const HINT=['Autocollants espacés et plus transparents. Pour montrer une belle image.','Autocollants réguliers. L\'image est floutée sous chacun.','Toute l\'image est couverte : le plus dur à effacer. Pour une preuve sensible.'];
 // gap et row espacements, a opacité, z taille. hard : couvre toute l'image et varie chaque autocollant
 const LV=[{gap:2.6,row:3,a:.62,z:1},{gap:1.1,row:1.5,a:.88,z:1},{gap:1.3,row:1.9,a:.94,z:.8,hard:true}];
 const AREA=4e6,SIDE=8000,KEY='filigrane-v4'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
 let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'sign'};
 try{const a=JSON.parse(localStorage.getItem('filigrane-v3')||localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
-if(!LV[o.force])o.force=1;if(!COL.includes(o.color))o.color=COL[0];
-let job=null,pool=null,cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
+if(!LV[o.force])o.force=1;if(!/^#[0-9a-f]{6}$/.test(o.color)||o.color==='#111111')o.color=COL[0];
+let logo=null,job=null,pool=null,cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));pool?.push(c);return c};
 const say=t=>$('msg').textContent=t;
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -131,7 +137,13 @@ function stamp(it){
 }
 // Générateur pseudo aléatoire : même graine, même motif, donc l'aperçu est exactement le fichier exporté
 const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),toHex=c=>'#'+c.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+// Contraste avec le blanc des étiquettes, et couleur assombrie jusqu'au contraste voulu
+const contrast=c=>1.05/(c.map(v=>(v/=255)<=.04?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)+.05);
+const deep=(c,min)=>{c=[...c];while(contrast(c)<min)c=c.map(v=>v*.96);return c};
+const cols=()=>logo?.colors??COL;
+const duo=()=>[o.color,logo?logo.colors.find(c=>c!==o.color)??'#23252b':o.color===COL[0]?COL[1]:COL[0]];
+const textInk=()=>{const d=duo().map(hex).sort((a,b)=>contrast(b)-contrast(a)),v=d.find(c=>contrast(c)>2.6&&Math.max(...c)-Math.min(...c)>60)??d[0];return toHex(deep(v,6))};
 const today=()=>new Date().toLocaleDateString('fr-FR');
 
 // Masque une zone. Un vrai flou ou une vraie mosaïque garde une trace du texte et peut être inversé :
@@ -163,21 +175,78 @@ function veil(g,r,W,H,S,id){
 function render(it,img=it.img){
   const all=pool=[];let out;try{return out=compose(it,img)}finally{pool=null;for(const c of all)if(c!==out)c.width=0}
 }
+// ---------- Logo : détourage et couleurs ----------
+// Le fond est suivi de proche en proche depuis les bords : un dégradé ou une ombre partent, un vrai contour arrête
+function readLogo(src,mode){
+  const N=384,k=Math.min(N/src.width,N/src.height),W=Math.max(1,Math.round(src.width*k)),H=Math.max(1,Math.round(src.height*k)),c=mk(W,H),x=c.getContext('2d',{willReadFrequently:true});
+  let s=src;while(s.width>W*2.2&&s.height>H*2.2){const n=mk(s.width/2,s.height/2);n.getContext('2d').drawImage(s,0,0,n.width,n.height);s=n}
+  x.imageSmoothingQuality='high';x.drawImage(s,0,0,W,H);
+  const I=x.getImageData(0,0,W,H),p=I.data,n=W*H,on=new Uint8Array(n).fill(1);let clear=0;for(let i=0;i<n;i++)if(p[i*4+3]<128)clear++;
+  const glass=clear>n*.02,rim=[];for(let i=0;i<W;i++)rim.push(i,(H-1)*W+i);for(let j=0;j<H;j++)rim.push(j*W,j*W+W-1);
+  if(glass)for(let i=0;i<n;i++)on[i]=p[i*4+3]>=128;
+  else{
+    const ref=rim.filter((_,i)=>i%23===0),st=[];
+    const near=q=>ref.some(e=>Math.abs(p[e*4]-p[q*4])+Math.abs(p[e*4+1]-p[q*4+1])+Math.abs(p[e*4+2]-p[q*4+2])<110);
+    for(const e of rim)if(on[e]){on[e]=0;st.push(e)}
+    while(st.length){const q=st.pop(),i=q%W;for(const v of [i&&q-1,i<W-1&&q+1,q>=W&&q-W,q<n-W&&q+W]){
+      if(v===false||v===0||!on[v])continue;if(Math.max(Math.abs(p[v*4]-p[q*4]),Math.abs(p[v*4+1]-p[q*4+1]),Math.abs(p[v*4+2]-p[q*4+2]))>16||!near(v))continue;on[v]=0;st.push(v)}}
+  }
+  // Morceaux : les petites décorations à l'écart du dessin principal sont laissées de côté
+  const id=new Int32Array(n),parts=[];
+  for(let e=0;e<n;e++){if(!on[e]||id[e])continue;const t={n:0,x0:W,x1:0,y0:H,y1:0},st=[e];parts.push(t);id[e]=parts.length;
+    while(st.length){const q=st.pop(),i=q%W,j=(q-i)/W;t.n++;t.x0=Math.min(t.x0,i);t.x1=Math.max(t.x1,i);t.y0=Math.min(t.y0,j);t.y1=Math.max(t.y1,j);
+      for(let b=Math.max(0,j-1);b<=Math.min(H-1,j+1);b++)for(let a=Math.max(0,i-1);a<=Math.min(W-1,i+1);a++){const v=b*W+a;if(on[v]&&!id[v]){id[v]=parts.length;st.push(v)}}}}
+  const top=Math.max(0,...parts.map(t=>t.n)),box=l=>({x0:Math.min(...l.map(t=>t.x0)),x1:Math.max(...l.map(t=>t.x1)),y0:Math.min(...l.map(t=>t.y0)),y1:Math.max(...l.map(t=>t.y1))}),B=top?box(parts.filter(t=>t.n>=top*.08)):null;
+  const keep=parts.map(t=>{const X=(t.x0+t.x1)/2,Y=(t.y0+t.y1)/2;return t.n>=top*.08||t.n>12&&X>=B.x0&&X<=B.x1&&Y>=B.y0&&Y<=B.y1});
+  let kept=0;for(let i=0;i<n;i++){on[i]=on[i]&&keep[id[i]-1]?1:0;kept+=on[i]}
+  const pieces=keep.filter(Boolean).length,can=kept>n*.04&&kept<n*(glass?1:.9);mode=can?mode||(glass||pieces<16?'cut':'round'):'round'; // trop de morceaux : c'est une photo, pas un dessin
+
+  const colors=palette(p,n,mode==='cut'?on:null);
+  let out,line=false;
+  if(mode==='round'){const d=Math.min(W,H);out=mk(d,d);const y=out.getContext('2d');y.beginPath();y.arc(d/2,d/2,d/2,0,7);y.clip();y.fillStyle='#fff';y.fillRect(0,0,d,d);y.drawImage(c,(d-W)/2,(d-H)/2)}
+  else{
+    let edge=0,white=0;
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const q=j*W+i;let m=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)m+=j+b>=0&&j+b<H&&i+a>=0&&i+a<W?on[q+b*W+a]:0;
+      if(on[q]&&m<9){edge++;if(Math.min(p[q*4],p[q*4+1],p[q*4+2])>170)white++}
+      p[q*4+3]=Math.min(p[q*4+3],255*Math.max(0,Math.min(1,(m/9-.45)*2)))*on[q]}
+    line=white>edge*.7;x.putImageData(I,0,0);const b=box(parts.filter((_,i)=>keep[i])),w=b.x1-b.x0+1,h=b.y1-b.y0+1;out=mk(w,h);out.getContext('2d').drawImage(c,-b.x0,-b.y0);
+  }
+  return{img:out,mode,can,line,colors};
+}
+// Couleurs vives dominantes, celles du dessin d'abord, puis celles du fond
+function palette(p,n,on){
+  const bin=Array.from({length:15},()=>({w:0,s:[0,0,0],t:0})),dull=[0,0];let seen=0;
+  for(let i=0;i<n;i++){
+    if(!on&&p[i*4+3]<128||on&&!on[i]&&p[i*4+3]<128)continue;
+    const a=[p[i*4],p[i*4+1],p[i*4+2]],hi=Math.max(...a),d=hi-Math.min(...a),f=!on||on[i]?3:1;seen+=f;
+    if(d<50){if(hi<90)dull[0]+=f;else if(hi<200)dull[1]+=f;continue}
+    const h=hi===a[0]?((a[1]-a[2])/d+6)%6:hi===a[1]?(a[2]-a[0])/d+2:(a[0]-a[1])/d+4,e=bin[Math.round(h*2.5)%15],c=d/255,w=c**3;
+    e.w+=c*f;e.t+=w;for(let j=0;j<3;j++)e.s[j]+=a[j]*w;
+  }
+  const l=bin.map((e,i)=>({...e,i})).filter(e=>e.w>seen*.012).sort((a,b)=>b.w-a.w),out=[];
+  for(const e of l)if(out.length<4&&!out.some(v=>{const g=Math.abs(v.i-e.i);return Math.min(g,15-g)<2}))out.push({i:e.i,c:toHex(deep(e.s.map(v=>v/e.t),1.4))});
+  const r=out.map(e=>e.c);if(dull[0]>seen*.12||!r.length)r.push('#23252b');if(r.length<2)r.push(r[0]==='#23252b'?'#80858f':'#23252b');return r;
+}
+
 // Éclair et étoile, en unités de la hauteur du nom
 const BOLT=[[.843,.375],[1.122,.375],[.905,.88],[1.375,.88],[.805,1.59],[.981,1.043],[.555,1.043]];
 const FAT='Fredoka,Geist,Arial,sans-serif';
 // Dessine un autocollant : éclair, nom bombé, ligne d'infos, contour blanc. Rend l'image et sa silhouette
-function sticker(fs,name,small,color){
+function sticker(fs,name,small,color,ink){
   const fz=Math.max(9,fs*.3),pad=fs*.55,k=fs*1.18,rim=fs*.17,q=mk(1,1).getContext('2d');
   q.letterSpacing=fs*.05+'px';q.font=`700 ${fs}px ${FAT}`;const w1=q.measureText(name).width;q.letterSpacing='0px';q.font=`600 ${fz}px Geist,Arial,sans-serif`;const w2=small?q.measureText(small).width:0;
-  const bx=pad-k*.42,by=pad-k*.24,tx=pad+k*1.12,W=tx+Math.max(w1,w2)+pad*1.5,H=pad*2+k*1.45,ty=pad+fs*.62,sy=pad+fs*1.4;
+  const bx=pad-k*.42,by=pad-k*.24,mh=k*1.42,mw=logo?mh*Math.min(1.7,logo.img.width/logo.img.height):0,mz=logo?mw/logo.img.width:0,tx=logo?pad+mw+fs*.32:pad+k*1.12,W=tx+Math.max(w1,w2)+pad*1.5,H=pad*2+k*1.45,ty=pad+fs*.62,sy=pad+fs*1.4;
   const layer=f=>{const c=mk(W,H),x=c.getContext('2d');x.lineJoin=x.lineCap='round';x.textBaseline='middle';f(x);return c};
   const bolt=(x,e)=>{x.beginPath();BOLT.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](bx+a*k,by+b*k));x.closePath();x.lineWidth=k*.17+e*2;x.fill();x.stroke()};
+  // Le logo garde ses couleurs. Son contour blanc est ajouté seulement s'il n'en a pas déjà un
+  const lh=logo?logo.img.height*mz:0,ly=pad+(mh-lh)/2-k*.02,mark=(x,dx=0,dy=0)=>{x.imageSmoothingQuality='high';x.drawImage(logo.img,pad+dx,ly+dy,mw,lh)};
+  const halo=x=>{const z=logo.line?fs*.03:rim,m=layer(y=>{mark(y);y.globalCompositeOperation='source-in';y.fillStyle='#fff';y.fillRect(0,0,W,H)});for(let i=0;i<32;i++)x.drawImage(m,Math.cos(i*.19635)*z,Math.sin(i*.19635)*z);x.drawImage(m,0,0)};
   const word=(x,e)=>{x.letterSpacing=fs*.05+'px';x.font=`700 ${fs}px ${FAT}`;x.lineWidth=fs*.05+e*2;x.strokeText(name,tx,ty);x.fillText(name,tx,ty);x.letterSpacing='0px'};
   const star=x=>{const X=tx+Math.max(w1,w2)+pad*.75,Y=pad*.75,z=fs*.36;x.beginPath();x.moveTo(X,Y-z);for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])x.quadraticCurveTo(X+(a||b)*z*.12*(a?1:-1),Y+(b||-a)*z*.12*(b?1:1),X+a*z,Y+b*z);x.closePath();x.lineWidth=fs*.05;x.fill();x.stroke()};
-  const back=layer(x=>{x.fillStyle=x.strokeStyle='#fff';bolt(x,rim);word(x,rim);x.fillRect(tx,ty-fs*.3,w1,fs*.6);x.fillRect(tx,ty,Math.min(w1,w2),small?sy-ty:0);if(small){x.beginPath();x.roundRect(tx-fs*.3,sy-fz*.85,w2+fs*.6,fz*1.7,fz*.85);x.fill()}star(x)});
-  const fat=layer(x=>{bolt(x,0);word(x,0)}),c=hex(color),rgb=(k,w)=>`rgb(${c.map(v=>Math.round(v*k*(1-w)+255*w))})`;
-  const pal=color===COL[0]?['#fff02a','#ffd500','#ffe600','#e09600']:[rgb(1,.3),rgb(1,0),rgb(1,.16),rgb(.55,0)];
+  const back=layer(x=>{x.fillStyle=x.strokeStyle='#fff';logo?halo(x):bolt(x,rim);word(x,rim);x.fillRect(tx,ty-fs*.3,w1,fs*.6);x.fillRect(tx,ty,Math.min(w1,w2),small?sy-ty:0);if(small){x.beginPath();x.roundRect(tx-fs*.3,sy-fz*.85,w2+fs*.6,fz*1.7,fz*.85);x.fill()}star(x)});
+  const fat=layer(x=>{if(!logo)bolt(x,0);word(x,0)}),c=hex(color),rgb=(k,w)=>`rgb(${c.map(v=>Math.round(v*k*(1-w)+255*w))})`;
+  const gold=c[0]>200&&c[1]>150&&c[2]<120; // un jaune assombri vire au kaki : son ombre tire vers l'orange
+  const pal=[rgb(1,.25),rgb(1,0),rgb(1,.12),gold?`rgb(${c[0]*.88|0},${c[1]*.7|0},0)`:rgb(.55,0)];
   const paint=(x,m,f)=>{x.drawImage(m,0,0);x.globalCompositeOperation='source-in';x.fillStyle=f;x.fillRect(0,0,W,H)};
   const body=layer(x=>{const g=x.createLinearGradient(0,pad*.6,0,H-pad*.6);g.addColorStop(0,pal[0]);g.addColorStop(.55,pal[1]);g.addColorStop(1,pal[2]);paint(x,fat,g)});
   // Relief : bord sombre en bas à droite, reflet en haut à gauche
@@ -186,26 +255,28 @@ function sticker(fs,name,small,color){
     x.save();x.shadowColor='#0007';x.shadowBlur=fs*.14;x.shadowOffsetX=fs*.03;x.shadowOffsetY=fs*.06;x.drawImage(back,0,0);x.restore();
     x.save();x.shadowColor='#0005';x.shadowBlur=fs*.07;x.shadowOffsetY=fs*.035;x.drawImage(body,0,0);x.restore();
     x.drawImage(edge(-e,-e,pal[3]),0,0);x.globalAlpha=.8;x.drawImage(edge(e,e,'#fffbd0'),0,0);x.globalAlpha=1;
-    if(small){x.font=`600 ${fz}px Geist,Arial,sans-serif`;x.fillStyle='#b30d22';x.fillText(small,tx,sy)}});
+    if(small){x.font=`600 ${fz}px Geist,Arial,sans-serif`;x.fillStyle=ink;x.fillText(small,tx,sy)}
+    if(logo){x.shadowColor='#0004';x.shadowBlur=fs*.06;x.shadowOffsetY=fs*.03;mark(x)}});
   return{art,back,w:W,h:H};
 }
 // Pose le filigrane. Sous chaque marque, l'image floutée remplace d'abord les vrais pixels
 function stickers(g,dg,W,H,S,R,L,name,small,boost){
   const D=Math.hypot(W,H),t=mk(1,1).getContext('2d');t.font=`700 100px ${FAT}`;
-  const fs=Math.max(S*.03,Math.min(S*.075,S*.3/t.measureText(name).width*100))*L.z*(.95+R()*.1),yellow=COL[0],duo=[o.color,o.color===yellow?COL[1]:yellow];
-  const ks=(L.hard?duo:[o.color]).map(c=>sticker(fs,name,small,c)),k=ks[0],step=k.w+fs*L.gap,row=k.h+fs*L.row,ang=-(16+R()*6)*Math.PI/180;
+  const fs=Math.max(S*.03,Math.min(S*.075,S*.3/t.measureText(name).width*100))*L.z*(.95+R()*.1),two=duo(),dark=textInk();
+  const ks=(L.hard?two:[o.color]).map(c=>sticker(fs,name,small,c,dark)),k=ks[0],step=k.w+fs*L.gap,row=k.h+fs*L.row,ang=-(16+R()*6)*Math.PI/180;
   const lay=f=>{const c=mk(W,H),x=c.getContext('2d');x.translate(W/2,H/2);x.rotate(ang);f(x);x.resetTransform();for(const r of boost)x.clearRect(r.x*W,r.y*H,r.w*W,r.h*H);return c};
   const put=(back,art,a)=>{const x=back.getContext('2d');x.globalCompositeOperation='source-in';x.drawImage(dg,0,0);g.drawImage(back,0,0);g.globalAlpha=a;g.drawImage(art,0,0);g.globalAlpha=1};
   if(L.hard){
     // Fond : fines vagues qui coupent le texte, puis éclairs et étoiles tous différents
-    const ink=duo.map(c=>c===yellow?'#ffc400':c),seed=R()*2**32,w1=6.28/(S*(.35+R()*.2)),w2=6.28/(S*(.15+R()*.08)),A=S*.016,gap=S*.021,u=S*.062;
+    const ink=two,seed=R()*2**32,w1=6.28/(S*(.35+R()*.2)),w2=6.28/(S*(.15+R()*.08)),A=S*.016,gap=S*.021,u=S*.062;
+    let mini=null;if(logo){const z=u*.7/Math.max(logo.img.width,logo.img.height);mini=mk(logo.img.width*z,logo.img.height*z);const y=mini.getContext('2d');y.imageSmoothingQuality='high';y.drawImage(logo.img,0,0,mini.width,mini.height)}
     const deco=lay(x=>{
       const q=rng(seed);x.lineJoin=x.lineCap='round';x.lineWidth=Math.max(1.2,S*.0026);x.rotate(-ang*2.2);
       for(let y=-D/2-A,i=0;y<D/2+A;y+=gap*(.8+q()*.4),i++){x.strokeStyle=ink[i%2];x.beginPath();for(let X=-D/2;X<=D/2+8;X+=8)x.lineTo(X,y+Math.sin(X*w1+i*.09)*A+Math.sin(X*w2+i*.16)*A*.3);x.stroke()}
       x.rotate(ang*2.2);
       for(let y=-D/2,j=0;y<D/2;y+=u,j++)for(let X=-D/2+(j%2)*u/2;X<D/2;X+=u){
         const z=u*(.34+q()*.2);x.save();x.translate(X+(q()-.5)*u*.3,y+(q()-.5)*u*.3);x.rotate((q()-.5)*.9);x.fillStyle=x.strokeStyle=ink[q()<.5?0:1];x.beginPath();
-        if(q()<.68){BOLT.forEach(([a,b],i)=>x[i?'lineTo':'moveTo']((a-.95)*z,(b-.95)*z));x.lineWidth=z*.17}
+        if(q()<.68){if(mini){const v=z/u*1.8;x.drawImage(mini,-mini.width*v/2,-mini.height*v/2,mini.width*v,mini.height*v);x.restore();continue}BOLT.forEach(([a,b],i)=>x[i?'lineTo':'moveTo']((a-.95)*z,(b-.95)*z));x.lineWidth=z*.17}
         else{const s=z*.6;x.moveTo(0,-s);for(const [a,b] of [[s,0],[0,s],[-s,0],[0,-s]])x.quadraticCurveTo(0,0,a,b);x.lineWidth=z*.06}
         x.closePath();x.fill();x.stroke();x.restore()}
     }),copy=mk(W,H);copy.getContext('2d').drawImage(deco,0,0);put(copy,deco,.62);
@@ -248,7 +319,7 @@ function compose(it,img){
   const vf=mk(W,H),vx=vf.getContext('2d',{willReadFrequently:true});vx.drawImage(vr,0,0,W,H);
 
   const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(li),V=px(vf);
-  const c=hex(o.color===COL[0]?COL[1]:o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
+  const c=hex(textInk()),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
   for(let i=0;i<P.length;i+=4){
     const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,z=L.hard?(R()-.5)*9:0;
     for(let j=0;j<3;j++){
@@ -551,12 +622,37 @@ $('zip').onclick=()=>run($('zip'),()=>batch(true,async me=>{
 }));
 
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
+// Le logo est gardé sur cet appareil, en petit, pour ne pas le remettre à chaque visite
+const LKEY='filigrane-logo';let raw=null;
+function setLogo(src,mode,fresh){
+  raw=src;logo=src?readLogo(src,mode):null;
+  if(fresh||!cols().includes(o.color))o.color=cols()[0];
+  if(src!==undefined)try{if(src){const k=Math.min(1,384/Math.max(src.width,src.height)),c=mk(src.width*k,src.height*k),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);localStorage.setItem(LKEY,JSON.stringify({mode:logo.mode,src:c.toDataURL('image/png')}))}else localStorage.removeItem(LKEY)}catch{}
+  const x=$('lgcv').getContext('2d');x.clearRect(0,0,112,112);x.fillStyle='#24262b';x.beginPath();x.roundRect(0,0,112,112,18);x.fill();
+  if(logo){const z=92/Math.max(logo.img.width,logo.img.height),w=logo.img.width*z,h=logo.img.height*z;x.imageSmoothingQuality='high';x.drawImage(logo.img,56-w/2,56-h/2,w,h)}
+  else{x.strokeStyle='#a3a6ad';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(56,38);x.lineTo(56,74);x.moveTo(38,56);x.lineTo(74,56);x.stroke()}
+  $('lgtxt').textContent=logo?'Changer de logo':'Ajouter ton logo';$('lgdel').hidden=!logo;$('lgmode').hidden=!logo?.can;
+  for(const b of $('lgmode').children)b.setAttribute('aria-pressed',b.dataset.v===logo?.mode);
+  $('lghint').textContent=!logo?'Le filigrane prend son dessin et ses couleurs.':logo.can&&logo.mode==='round'?'Couleurs détectées. Choisis Détouré pour enlever le fond.':logo.can?'Logo et couleurs détectés. Si le détourage est raté, choisis Rond.':'Couleurs détectées. Fond trop complexe à détourer : le logo est posé en rond.';
+  swatches();sync();if(items.length)draw();
+}
+async function logoFile(f){try{setLogo(await decode(f),null,true);say('Logo ajouté. Choisis la couleur principale parmi celles du logo.')}catch{say('Impossible d\'ouvrir ce logo. Utilise un PNG, JPG ou WebP.')}}
+function swatches(){
+  const names=['Jaune','Rouge','Bleu','Violet','Vert'];
+  $('color').replaceChildren(...cols().map((c,i)=>{const b=document.createElement('button');b.dataset.v=c;b.style.setProperty('--c',!logo&&!i?'linear-gradient(135deg,#ffd400 50%,#d8142c 50%)':c);b.setAttribute('aria-label',logo?`Couleur ${i+1} du logo, ${c}`:names[i]);return b}));
+}
 function sync(){
   for(const k of ['force','fmt','mask'])for(const b of $(k).children)b.setAttribute('aria-pressed',b.dataset.v===String(o[k]));
   for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===o.color);
   $('fh').textContent=HINT[o.force];store();
 }
-$('color').innerHTML=COL.map((c,i)=>`<button data-v="${c}" style="--c:${i?c:'linear-gradient(135deg,#ffd400 50%,#d8142c 50%)'}" aria-label="${['Éclair','Rouge','Bleu','Violet','Vert'][i]}"></button>`).join('');
+$('lgpick').onclick=()=>$('lgfile').click();$('lgfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)logoFile(f)};
+$('lgdel').onclick=()=>{setLogo(null,null,true);$('lgpick').focus()};
+$('lgmode').onclick=e=>{const b=e.target.closest('button');if(b)setLogo(raw,b.dataset.v)};
+// Un fichier déposé sur ce cadre devient le logo, pas une preuve
+$('logobox').addEventListener('dragover',e=>{e.preventDefault();e.stopPropagation();$('stage').classList.remove('over');$('logobox').classList.add('over')});
+$('logobox').addEventListener('dragleave',e=>{if(!$('logobox').contains(e.relatedTarget))$('logobox').classList.remove('over')});
+$('logobox').addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();$('logobox').classList.remove('over');const f=e.dataTransfer.files[0];if(f)logoFile(f)});
 for(const k of ['force','fmt','color'])$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;o[k]=k==='force'?+b.dataset.v:b.dataset.v;sync();if(k!=='fmt')draw()};
 $('mask').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.mask=b.dataset.v;sync();if(items[cur]&&tool!=='hide'&&tool!=='scan')pick('hide')};
 $('name').value=o.name;$('link').value=o.link;$('date').checked=o.date;
@@ -610,7 +706,10 @@ addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('over
   if(!en.some(x=>x.isDirectory)){if(files.length)add(files);return}
   (async()=>{const out=[];for(const x of en){const l=await walk(x);out.push(...x.isDirectory?pics(l):l)}await add(out)})().catch(()=>say('Impossible de lire ce dossier. Utilise le bouton Dossier.'))});
 
-items=[demo()];sync();thumbs();draw();info();
+let saved=null;try{saved=JSON.parse(localStorage.getItem(LKEY)||'null')}catch{}
+const mine=o.color;setLogo();
+if(saved?.src?.startsWith('data:image/png'))fetch(saved.src).then(r=>r.blob()).then(decode).then(c=>{if(raw)return;o.color=mine;setLogo(c,saved.mode)},()=>{});
+items=[demo()];thumbs();draw();info();
 document.fonts?.load('800 40px Geist').then(()=>document.fonts.load('700 40px Fredoka')).then(()=>document.fonts.load('500 40px Geist')).then(()=>{if(items[0]?.demo&&!items[0].log.length){items[0]=demo();thumbs()}draw();info()},()=>{});
 }
 </script>

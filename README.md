@@ -19,7 +19,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 ## Utilisation
 
 1. Télécharge le dépôt et ouvre [`index.html`](index.html), en gardant `ocr-fra.js` à côté.
-2. Écris le nom de ton serveur et ton lien officiel.
+2. Ajoute le logo de ton serveur, son nom et ton lien officiel.
 3. Ajoute tes images, puis clique sur **Détecter**.
 4. Clique sur **Tout masquer**, ou seulement sur les cases à cacher.
 5. **Relis l’image**, puis télécharge la.
@@ -51,7 +51,9 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 | --- | --- |
 | **Discret** | Autocollants espacés et plus transparents, pour montrer une belle image |
 | **Soigné** | Autocollants éclair réguliers, le réglage par défaut |
-| **Blindé** | Autocollants jaunes et rouges, éclairs, étoiles et vagues sur toute l’image : le plus dur à effacer |
+| **Blindé** | Autocollants, petits logos, étoiles et vagues sur toute l’image : le plus dur à effacer |
+
+Avec ton logo, le site enlève le fond, repère jusqu’à quatre couleurs et construit le filigrane avec. Si le détourage est raté, choisis **Rond**. Sans logo, le filigrane garde un éclair jaune et rouge.
 
 ## Bon à savoir
 
