@@ -95,7 +95,7 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 <div><label for="name">Nom de ton serveur</label><input id="name" type="text" maxlength="32" autocomplete="off"></div>
 <div><label for="link">Lien ou pseudo officiel</label><input id="link" type="text" maxlength="40" autocomplete="off"></div>
 <div><span class="lab" id="l-mask">Style de masquage</span><div class="seg" id="mask" role="group" aria-labelledby="l-mask"><button data-v="sign">Signé</button><button data-v="blur">Flou</button><button data-v="pixel">Pixels</button><button data-v="black">Noir</button></div><p class="hint">Utilise Détecter, ou Masquer pour tracer un cadre. Le texte d'origine est supprimé, même avec le flou.</p></div>
-<div><span class="lab" id="l-force">Force</span><div class="seg" id="force" role="group" aria-labelledby="l-force"><button data-v="0">Léger</button><button data-v="1">Fort</button><button data-v="2">Maximum</button></div><p class="hint" id="fh"></p></div>
+<div><span class="lab" id="l-force">Filigrane</span><div class="seg" id="force" role="group" aria-labelledby="l-force"><button data-v="0">Discret</button><button data-v="1">Soigné</button><button data-v="2">Blindé</button></div><p class="hint" id="fh"></p></div>
 <div><span class="lab" id="l-color">Couleur</span><div class="sw" id="color" role="group" aria-labelledby="l-color"></div></div>
 <div><span class="lab" id="l-fmt">Format</span><div class="seg" id="fmt" role="group" aria-labelledby="l-fmt"><button data-v="png">PNG</button><button data-v="jpg">JPG</button></div></div>
 <label class="chk" for="date">Date du jour<input id="date" type="checkbox" role="switch"></label>
@@ -107,13 +107,13 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 {
 const $=i=>document.getElementById(i);
 const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
-const HINT=['Discret. Une IA l\'enlève plus facilement, à éviter pour une vraie preuve.','Marques claires et sombres, quelques coupures dans le texte.','Marques partout, et le texte de la preuve est coupé et relié par le motif.'];
-// s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
-const LV=[{s:.025,gy:3,d:0,p:.26,w:.16,k:0},{s:.028,gy:2.5,d:.3,p:.32,w:.24,k:.85},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
-const AREA=4e6,SIDE=8000,KEY='filigrane-v3'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
-let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:2,color:COL[0],fmt:'png',date:true,mask:'sign'};
-try{const a=JSON.parse(localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
-if(!LV[o.force])o.force=2;if(!COL.includes(o.color))o.color=COL[0];
+const HINT=['Effet verre, motif espacé. Pour montrer une belle image.','Effet verre, motif régulier. Joli et l\'image est floutée sous chaque lettre.','Très chargé et moins beau, mais le plus dur à effacer. Pour une preuve sensible.'];
+// glass : filigrane effet verre (row interligne, a force). Sinon s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
+const LV=[{glass:true,row:5.6,a:.8,p:.32},{glass:true,row:3.5,a:1,p:.32},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
+const AREA=4e6,SIDE=8000,KEY='filigrane-v4'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
+let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'sign'};
+try{const a=JSON.parse(localStorage.getItem('filigrane-v3')||localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+if(!LV[o.force])o.force=1;if(!COL.includes(o.color))o.color=COL[0];
 let job=null,pool=null,cmp=false,items=[],cur=0,tool=null,drag=null,shown=null;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));pool?.push(c);return c};
 const say=t=>$('msg').textContent=t;
@@ -181,6 +181,27 @@ function content(g,W,H,S){
 function render(it,img=it.img){
   const all=pool=[];let out;try{return out=compose(it,img)}finally{pool=null;for(const c of all)if(c!==out)c.width=0}
 }
+// Lettres en verre dépoli : l'image floutée remplace les vrais pixels, puis un fin reflet et une ombre douce
+function glass(g,dg,lo,W,H,S,R,L,name,small){
+  const D=Math.hypot(W,H),font=(z,w)=>`${w} ${z}px Geist,Arial,sans-serif`,m=mk(W,H),t=m.getContext('2d');
+  t.font=font(100,800);const fs=Math.max(S*.034,Math.min(S*.074,S*.33/t.measureText(name).width*100))*(.95+R()*.1),fz=Math.max(9,fs*.29);
+  t.font=font(fz,600);const w2=t.measureText(small).width;t.font=font(fs,800);const w1=t.measureText(name).width,step=Math.max(w1,w2)+fs*1.9,row=fs*L.row;
+  t.textAlign='center';t.textBaseline='middle';t.translate(W/2,H/2);t.rotate(-(22+R()*7)*Math.PI/180);
+  const ox=R()*step,oy=R()*row;
+  for(let y=-D/2-oy,i=0;y<D/2+row;y+=row,i++)for(let x=-D/2-ox-(i%2)*step/2;x<D/2+step;x+=step){t.font=font(fs,800);t.fillText(name,x,y);t.font=font(fz,600);t.fillText(small,x,y+fs*.86)}
+  const d=Math.max(1,fs*.013),cut=(dx,dy,color)=>{const c=mk(W,H),x=c.getContext('2d');x.drawImage(m,0,0);x.globalCompositeOperation='destination-out';x.drawImage(m,dx,dy);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,W,H);return c};
+  // Ombre seule, dessinée hors champ pour ne garder que le flou
+  const sh=mk(W,H),q=sh.getContext('2d');q.shadowColor='#000';q.shadowBlur=fs*.3;q.shadowOffsetX=W*2+d;q.shadowOffsetY=d*2;q.drawImage(m,-W*2,0);
+  q.shadowColor='transparent';q.globalCompositeOperation='destination-out';q.drawImage(m,0,0);
+  // Teinte du verre : claire sur une zone sombre, légèrement foncée sur une zone claire, avec un passage progressif
+  const c=hex(o.color),plain=o.color===COL[0],tn=mk(lo.width,lo.height),tx=tn.getContext('2d'),I=lo.getContext('2d').getImageData(0,0,lo.width,lo.height),p=I.data;
+  for(let i=0;i<p.length;i+=4){const u=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)*.4+Math.min(p[i],p[i+1],p[i+2])*.6,k=Math.min(1,Math.max(0,(u-185)/25)),h=plain?[p[i]*.55,p[i+1]*.55,p[i+2]*.55]:c; // neutre : la couleur de l'image, en plus sombre
+    for(let j=0;j<3;j++)p[i+j]=(plain?255:h[j]*.45+140)*(1-k)+h[j]*k;p[i+3]=255*L.a*((plain?.42:.55)*(1-k)+(plain?.42:.45)*k)}
+  tx.putImageData(I,0,0);
+  const body=mk(W,H),y=body.getContext('2d');y.drawImage(dg,0,0);y.imageSmoothingQuality='high';y.drawImage(tn,0,0,W,H);y.globalCompositeOperation='destination-in';y.drawImage(m,0,0);
+  const put=(l,a)=>{g.globalAlpha=a*L.a;g.drawImage(l,0,0)};
+  put(sh,.2);g.globalAlpha=1;g.drawImage(body,0,0);put(cut(d,d,'#fff'),.55);g.globalAlpha=1;
+}
 function compose(it,img){
   const {seed,id,hide,boost}=it,W=img.width,H=img.height,S=Math.min(Math.sqrt(W*H),1.5*Math.min(W,H)),R=rng(seed),L=LV[o.force];
   const base=mk(W,H),g=base.getContext('2d',{willReadFrequently:true});
@@ -196,9 +217,13 @@ function compose(it,img){
   // Calque unique des marques. Alpha : pixels d'origine supprimés. Rouge : force de la couleur posée
   const ink=v=>`rgb(${Math.round(255*Math.min(1,v))},0,0)`;
   const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,'COPIE INTERDITE',o.date?today():''].filter(Boolean);
-  let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,bend=warper(R,S);
+  const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,li=mk(W,H),l=li.getContext('2d');
+  if(L.glass){glass(g,dg,lo,W,H,S,R,L,name,parts.filter(p=>p!==name&&p!=='COPIE INTERDITE').join('  ·  '));if(!boost.length)return base}
+  else armor();
+  function armor(){
+  let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),bend=warper(R,S);
   t.textBaseline=b.textBaseline='middle';b.textAlign='center';
-  const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),fs=Math.max(10,S*L.s*(.92+R()*.16));
+  const fs=Math.max(10,S*L.s*(.92+R()*.16));
   t.save();t.translate(W/2,H/2);t.rotate(ang);
   for(let y=-D/2,n=Math.floor(R()*4);y<D/2;y+=fs*L.gy*(.94+R()*.12),n++)
     for(let x=-D/2-R()*fs*12;x<D/2;){const w=parts[n++%parts.length];t.font=font(fs*(.95+R()*.1),w===name?800:500);
@@ -222,7 +247,6 @@ function compose(it,img){
   m=bend(m);big=bend(big);
 
   // Trame de fond : chaque vague a sa propre force, et tout le fond est touché
-  const li=mk(W,H),l=li.getContext('2d');
   const waves=(x,a,st,A,lw,style)=>{const w1=6.28/(S*(.35+R()*.25)),w2=6.28/(S*(.13+R()*.08)),p=R()*6.28;x.save();x.translate(W/2,H/2);x.rotate(a);x.lineWidth=lw;
     for(let y=-D/2-A,i=0;y<D/2+A;y+=st*(.8+R()*.4),i++){x.strokeStyle=style();x.beginPath();for(let X=-D/2;X<=D/2+6;X+=6)x.lineTo(X,y+Math.sin(X*w1+p+i*.09)*A+Math.sin(X*w2+i*.16)*A*.3);x.stroke()}x.restore()};
   waves(l,-ang*.7,S*(.012+R()*.004),S*(.02+R()*.015),Math.max(.8,S*.0012),()=>ink(L.w*(.6+R()*.8)));
@@ -233,6 +257,7 @@ function compose(it,img){
     kx.globalCompositeOperation='destination-in';kx.imageSmoothingEnabled=true;kx.drawImage(mask,0,0,W,H);l.drawImage(kc,0,0);
   }
   l.drawImage(m,0,0);l.drawImage(big,0,0);
+  }
 
   // Zones renforcées : microtexte serré dans un cadre arrondi
   l.textBaseline='middle';l.lineJoin='round';let q=0;
@@ -250,7 +275,7 @@ function compose(it,img){
   const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(li),V=px(vf);
   const c=hex(o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
   for(let i=0;i<P.length;i+=4){
-    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=v*.09,z=(R()-.5)*9;
+    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=L.glass?0:v*.09,z=L.glass?0:(R()-.5)*9;
     for(let j=0;j<3;j++){
       let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les marques
       e+=(T[j]-e)*tone;e+=(T[j]-e)*push;P[i+j]=e+z;

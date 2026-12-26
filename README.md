@@ -45,6 +45,14 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 | **Original** | Compare avec l’image de départ, non masquée |
 | **Annuler** | Revient en arrière, avec `Ctrl + Z` |
 
+## Filigranes
+
+| Style | Pour quoi |
+| --- | --- |
+| **Discret** | Effet verre, motif espacé, pour montrer une belle image |
+| **Soigné** | Effet verre, motif régulier, le réglage par défaut |
+| **Blindé** | Très chargé, le plus dur à effacer, pour une preuve sensible |
+
 ## Bon à savoir
 
 - **Aucun filigrane n’est impossible à retirer.** Le but est d’obliger une IA à inventer ce qui était dessous.
@@ -59,9 +67,9 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 <br>
 
 * Sous les lettres, les pixels d'origine sont remplacés par une version très basse définition.
-* L'angle, la taille, les ondulations, l'opacité et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
+* L'angle, la taille, la position et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
 * Dans un lot, seules quelques images restent décompressées en mémoire. Au delà de 1,5 Go, l'export est coupé en plusieurs ZIP.
-* Des vagues fines et un léger bruit couvrent le reste de l'image.
+* En **Blindé**, des vagues fines et un léger bruit couvrent aussi le reste de l'image.
 * Le flou et les pixels des masques sont tirés au hasard. Seules deux couleurs moyennes viennent de l'image, donc le texte masqué n'est plus dans le fichier exporté.
 * L'image est redessinée avant l'export, donc les métadonnées du fichier d'origine (EXIF, GPS) ne sont pas recopiées.
 * Les images sont réduites à 4 millions de pixels au total (2000 x 2000, ou environ 786 x 5092 pour une longue capture de téléphone) et 8000 pixels maximum sur le plus grand côté.
