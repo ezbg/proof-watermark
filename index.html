@@ -4,7 +4,7 @@
 <title>Filigrane de preuves</title>
 <meta name="description" content="Pose un filigrane difficile à effacer sur tes captures et masque les infos privées, une par une ou par lots, directement dans le navigateur.">
 <meta name="claude:search" content="Éditeur web sombre qui pose un filigrane difficile à effacer sur des captures d'écran avant de les publier. On dépose des images ou un dossier entier, une détection de texte (OCR) repère mails, noms et IDs à masquer en signé, flou, pixels ou noir, on compare avec l'original, puis on télécharge en PNG, JPG ou ZIP. Un lot de plusieurs dizaines d'images se détecte et se masque en un clic. Tout se fait dans le navigateur. Aussi : watermark, protection d'image, anti vol de captures.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Geist:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0e0f11;--panel:#17181b;--up:#212327;--ink:#f4f4f5;--soft:#a3a6ad;--line:#2c2e33}
 *{box-sizing:border-box;min-width:0}
@@ -107,9 +107,9 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 {
 const $=i=>document.getElementById(i);
 const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
-const HINT=['Effet verre, motif espacé. Pour montrer une belle image.','Effet verre, motif régulier. Joli et l\'image est floutée sous chaque lettre.','Très chargé et moins beau, mais le plus dur à effacer. Pour une preuve sensible.'];
-// glass : filigrane effet verre (row interligne, a force). Sinon s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
-const LV=[{glass:true,row:5.6,a:.8,p:.32},{glass:true,row:3.5,a:1,p:.32},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
+const HINT=['Autocollants espacés et plus transparents. Pour montrer une belle image.','Autocollants réguliers. L\'image est floutée sous chacun.','Très chargé et moins beau, mais le plus dur à effacer. Pour une preuve sensible.'];
+// pop : autocollants (gap et row espacements, a opacité). Sinon s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
+const LV=[{pop:true,gap:2.6,row:3,a:.62,p:.32},{pop:true,gap:1.1,row:1.5,a:.88,p:.32},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
 const AREA=4e6,SIDE=8000,KEY='filigrane-v4'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
 let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'sign'};
 try{const a=JSON.parse(localStorage.getItem('filigrane-v3')||localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
@@ -181,26 +181,40 @@ function content(g,W,H,S){
 function render(it,img=it.img){
   const all=pool=[];let out;try{return out=compose(it,img)}finally{pool=null;for(const c of all)if(c!==out)c.width=0}
 }
-// Lettres en verre dépoli : l'image floutée remplace les vrais pixels, puis un fin reflet et une ombre douce
-function glass(g,dg,lo,W,H,S,R,L,name,small){
-  const D=Math.hypot(W,H),font=(z,w)=>`${w} ${z}px Geist,Arial,sans-serif`,m=mk(W,H),t=m.getContext('2d');
-  t.font=font(100,800);const fs=Math.max(S*.034,Math.min(S*.074,S*.33/t.measureText(name).width*100))*(.95+R()*.1),fz=Math.max(9,fs*.29);
-  t.font=font(fz,600);const w2=t.measureText(small).width;t.font=font(fs,800);const w1=t.measureText(name).width,step=Math.max(w1,w2)+fs*1.9,row=fs*L.row;
-  t.textAlign='center';t.textBaseline='middle';t.translate(W/2,H/2);t.rotate(-(22+R()*7)*Math.PI/180);
-  const ox=R()*step,oy=R()*row;
-  for(let y=-D/2-oy,i=0;y<D/2+row;y+=row,i++)for(let x=-D/2-ox-(i%2)*step/2;x<D/2+step;x+=step){t.font=font(fs,800);t.fillText(name,x,y);t.font=font(fz,600);t.fillText(small,x,y+fs*.86)}
-  const d=Math.max(1,fs*.013),cut=(dx,dy,color)=>{const c=mk(W,H),x=c.getContext('2d');x.drawImage(m,0,0);x.globalCompositeOperation='destination-out';x.drawImage(m,dx,dy);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,W,H);return c};
-  // Ombre seule, dessinée hors champ pour ne garder que le flou
-  const sh=mk(W,H),q=sh.getContext('2d');q.shadowColor='#000';q.shadowBlur=fs*.3;q.shadowOffsetX=W*2+d;q.shadowOffsetY=d*2;q.drawImage(m,-W*2,0);
-  q.shadowColor='transparent';q.globalCompositeOperation='destination-out';q.drawImage(m,0,0);
-  // Teinte du verre : claire sur une zone sombre, légèrement foncée sur une zone claire, avec un passage progressif
-  const c=hex(o.color),plain=o.color===COL[0],tn=mk(lo.width,lo.height),tx=tn.getContext('2d'),I=lo.getContext('2d').getImageData(0,0,lo.width,lo.height),p=I.data;
-  for(let i=0;i<p.length;i+=4){const u=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)*.4+Math.min(p[i],p[i+1],p[i+2])*.6,k=Math.min(1,Math.max(0,(u-185)/25)),h=plain?[p[i]*.55,p[i+1]*.55,p[i+2]*.55]:c; // neutre : la couleur de l'image, en plus sombre
-    for(let j=0;j<3;j++)p[i+j]=(plain?255:h[j]*.45+140)*(1-k)+h[j]*k;p[i+3]=255*L.a*((plain?.42:.55)*(1-k)+(plain?.42:.45)*k)}
-  tx.putImageData(I,0,0);
-  const body=mk(W,H),y=body.getContext('2d');y.drawImage(dg,0,0);y.imageSmoothingQuality='high';y.drawImage(tn,0,0,W,H);y.globalCompositeOperation='destination-in';y.drawImage(m,0,0);
-  const put=(l,a)=>{g.globalAlpha=a*L.a;g.drawImage(l,0,0)};
-  put(sh,.2);g.globalAlpha=1;g.drawImage(body,0,0);put(cut(d,d,'#fff'),.55);g.globalAlpha=1;
+// Éclair et étoile, en unités de la hauteur du nom
+const BOLT=[[.843,.375],[1.122,.375],[.905,.88],[1.375,.88],[.805,1.59],[.981,1.043],[.555,1.043]];
+const FAT='Fredoka,Geist,Arial,sans-serif';
+// Dessine un autocollant : éclair, nom bombé, ligne d'infos, contour blanc. Rend l'image et sa silhouette
+function sticker(fs,name,small){
+  const fz=Math.max(9,fs*.3),pad=fs*.55,k=fs*1.18,rim=fs*.17,q=mk(1,1).getContext('2d');
+  q.letterSpacing=fs*.05+'px';q.font=`700 ${fs}px ${FAT}`;const w1=q.measureText(name).width;q.letterSpacing='0px';q.font=`600 ${fz}px Geist,Arial,sans-serif`;const w2=small?q.measureText(small).width:0;
+  const bx=pad-k*.42,by=pad-k*.24,tx=pad+k*1.12,W=tx+Math.max(w1,w2)+pad*1.5,H=pad*2+k*1.45,ty=pad+fs*.62,sy=pad+fs*1.4;
+  const layer=f=>{const c=mk(W,H),x=c.getContext('2d');x.lineJoin=x.lineCap='round';x.textBaseline='middle';f(x);return c};
+  const bolt=(x,e)=>{x.beginPath();BOLT.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](bx+a*k,by+b*k));x.closePath();x.lineWidth=k*.17+e*2;x.fill();x.stroke()};
+  const word=(x,e)=>{x.letterSpacing=fs*.05+'px';x.font=`700 ${fs}px ${FAT}`;x.lineWidth=fs*.05+e*2;x.strokeText(name,tx,ty);x.fillText(name,tx,ty);x.letterSpacing='0px'};
+  const star=x=>{const X=tx+Math.max(w1,w2)+pad*.75,Y=pad*.75,z=fs*.36;x.beginPath();x.moveTo(X,Y-z);for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])x.quadraticCurveTo(X+(a||b)*z*.12*(a?1:-1),Y+(b||-a)*z*.12*(b?1:1),X+a*z,Y+b*z);x.closePath();x.lineWidth=fs*.05;x.fill();x.stroke()};
+  const back=layer(x=>{x.fillStyle=x.strokeStyle='#fff';bolt(x,rim);word(x,rim);x.fillRect(tx,ty-fs*.3,w1,fs*.6);x.fillRect(tx,ty,Math.min(w1,w2),small?sy-ty:0);if(small){x.beginPath();x.roundRect(tx-fs*.3,sy-fz*.85,w2+fs*.6,fz*1.7,fz*.85);x.fill()}star(x)});
+  const fat=layer(x=>{bolt(x,0);word(x,0)}),c=hex(o.color),rgb=(k,w)=>`rgb(${c.map(v=>Math.round(v*k*(1-w)+255*w))})`;
+  const pal=o.color===COL[0]?['#fff02a','#ffd500','#ffe600','#e09600']:[rgb(1,.3),rgb(1,0),rgb(1,.16),rgb(.55,0)];
+  const paint=(x,m,f)=>{x.drawImage(m,0,0);x.globalCompositeOperation='source-in';x.fillStyle=f;x.fillRect(0,0,W,H)};
+  const body=layer(x=>{const g=x.createLinearGradient(0,pad*.6,0,H-pad*.6);g.addColorStop(0,pal[0]);g.addColorStop(.55,pal[1]);g.addColorStop(1,pal[2]);paint(x,fat,g)});
+  // Relief : bord sombre en bas à droite, reflet en haut à gauche
+  const edge=(dx,dy,color)=>layer(x=>{x.drawImage(fat,0,0);x.globalCompositeOperation='destination-out';x.drawImage(fat,dx,dy);x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,W,H)});
+  const e=fs*.045,art=layer(x=>{
+    x.save();x.shadowColor='#0007';x.shadowBlur=fs*.14;x.shadowOffsetX=fs*.03;x.shadowOffsetY=fs*.06;x.drawImage(back,0,0);x.restore();
+    x.save();x.shadowColor='#0005';x.shadowBlur=fs*.07;x.shadowOffsetY=fs*.035;x.drawImage(body,0,0);x.restore();
+    x.drawImage(edge(-e,-e,pal[3]),0,0);x.globalAlpha=.8;x.drawImage(edge(e,e,'#fffbd0'),0,0);x.globalAlpha=1;
+    if(small){x.font=`600 ${fz}px Geist,Arial,sans-serif`;x.fillStyle='#b30d22';x.fillText(small,tx,sy)}});
+  return{art,back,w:W,h:H};
+}
+// Pose les autocollants en quinconce. Sous chacun, l'image floutée remplace d'abord les vrais pixels
+function stickers(g,dg,W,H,S,R,L,name,small,boost){
+  const D=Math.hypot(W,H),t=mk(1,1).getContext('2d');t.font=`700 100px ${FAT}`;
+  const fs=Math.max(S*.03,Math.min(S*.075,S*.3/t.measureText(name).width*100))*(.95+R()*.1),k=sticker(fs,name,small);
+  const step=k.w+fs*L.gap,row=k.h+fs*L.row,ang=-(16+R()*6)*Math.PI/180,ox=R()*step,oy=R()*row;
+  const lay=im=>{const c=mk(W,H),x=c.getContext('2d');x.translate(W/2,H/2);x.rotate(ang);for(let y=-D/2-oy,i=0;y<D/2;y+=row,i++)for(let X=-D/2-ox-(i%2)*step/2;X<D/2;X+=step)x.drawImage(im,X,y);x.resetTransform();for(const r of boost)x.clearRect(r.x*W,r.y*H,r.w*W,r.h*H);return c};
+  const under=lay(k.back),x=under.getContext('2d');x.globalCompositeOperation='source-in';x.drawImage(dg,0,0);
+  g.drawImage(under,0,0);g.globalAlpha=L.a;g.drawImage(lay(k.art),0,0);g.globalAlpha=1;
 }
 function compose(it,img){
   const {seed,id,hide,boost}=it,W=img.width,H=img.height,S=Math.min(Math.sqrt(W*H),1.5*Math.min(W,H)),R=rng(seed),L=LV[o.force];
@@ -218,7 +232,7 @@ function compose(it,img){
   const ink=v=>`rgb(${Math.round(255*Math.min(1,v))},0,0)`;
   const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,'COPIE INTERDITE',o.date?today():''].filter(Boolean);
   const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,li=mk(W,H),l=li.getContext('2d');
-  if(L.glass){glass(g,dg,lo,W,H,S,R,L,name,parts.filter(p=>p!==name&&p!=='COPIE INTERDITE').join('  ·  '));if(!boost.length)return base}
+  if(L.pop){stickers(g,dg,W,H,S,R,L,name,parts.filter(p=>p!==name&&p!=='COPIE INTERDITE').join('  ·  '),boost);if(!boost.length)return base}
   else armor();
   function armor(){
   let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),bend=warper(R,S);
@@ -275,7 +289,7 @@ function compose(it,img){
   const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(li),V=px(vf);
   const c=hex(o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
   for(let i=0;i<P.length;i+=4){
-    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=L.glass?0:v*.09,z=L.glass?0:(R()-.5)*9;
+    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=L.pop?0:v*.09,z=L.pop?0:(R()-.5)*9;
     for(let j=0;j<3;j++){
       let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les marques
       e+=(T[j]-e)*tone;e+=(T[j]-e)*push;P[i+j]=e+z;
@@ -581,7 +595,7 @@ function sync(){
   for(const b of $('color').children)b.setAttribute('aria-pressed',b.dataset.v===o.color);
   $('fh').textContent=HINT[o.force];store();
 }
-$('color').innerHTML=COL.map((c,i)=>`<button data-v="${c}" style="--c:${i?c:'linear-gradient(135deg,#fff 50%,#55585f 50%)'}" aria-label="${['Neutre','Rouge','Bleu','Violet','Vert'][i]}"></button>`).join('');
+$('color').innerHTML=COL.map((c,i)=>`<button data-v="${c}" style="--c:${i?c:'linear-gradient(135deg,#ffd400 50%,#d8142c 50%)'}" aria-label="${['Éclair','Rouge','Bleu','Violet','Vert'][i]}"></button>`).join('');
 for(const k of ['force','fmt','color'])$(k).onclick=e=>{const b=e.target.closest('button');if(!b)return;o[k]=k==='force'?+b.dataset.v:b.dataset.v;sync();if(k!=='fmt')draw()};
 $('mask').onclick=e=>{const b=e.target.closest('button');if(!b)return;o.mask=b.dataset.v;sync();if(items[cur]&&tool!=='hide'&&tool!=='scan')pick('hide')};
 $('name').value=o.name;$('link').value=o.link;$('date').checked=o.date;
@@ -636,7 +650,7 @@ addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('over
   (async()=>{const out=[];for(const x of en){const l=await walk(x);out.push(...x.isDirectory?pics(l):l)}await add(out)})().catch(()=>say('Impossible de lire ce dossier. Utilise le bouton Dossier.'))});
 
 items=[demo()];sync();thumbs();draw();info();
-document.fonts?.load('800 40px Geist').then(()=>document.fonts.load('500 40px Geist')).then(()=>{if(items[0]?.demo&&!items[0].log.length){items[0]=demo();thumbs()}draw();info()},()=>{});
+document.fonts?.load('800 40px Geist').then(()=>document.fonts.load('700 40px Fredoka')).then(()=>document.fonts.load('500 40px Geist')).then(()=>{if(items[0]?.demo&&!items[0].log.length){items[0]=demo();thumbs()}draw();info()},()=>{});
 }
 </script>
 </body></html>

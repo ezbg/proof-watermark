@@ -49,8 +49,8 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 
 | Style | Pour quoi |
 | --- | --- |
-| **Discret** | Effet verre, motif espacé, pour montrer une belle image |
-| **Soigné** | Effet verre, motif régulier, le réglage par défaut |
+| **Discret** | Autocollants espacés et plus transparents, pour montrer une belle image |
+| **Soigné** | Autocollants éclair réguliers, le réglage par défaut |
 | **Blindé** | Très chargé, le plus dur à effacer, pour une preuve sensible |
 
 ## Bon à savoir
@@ -66,7 +66,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 <summary><b>Comment ça marche</b></summary>
 <br>
 
-* Sous les lettres, les pixels d'origine sont remplacés par une version très basse définition.
+* Sous le filigrane, les pixels d'origine sont remplacés par une version très basse définition.
 * L'angle, la taille, la position et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
 * Dans un lot, seules quelques images restent décompressées en mémoire. Au delà de 1,5 Go, l'export est coupé en plusieurs ZIP.
 * En **Blindé**, des vagues fines et un léger bruit couvrent aussi le reste de l'image.
