@@ -107,9 +107,9 @@ h1{margin:0 auto 0 0;font-size:18px;font-weight:600;letter-spacing:-.01em}
 {
 const $=i=>document.getElementById(i);
 const COL=['#111111','#e8251a','#0a5cff','#7a2cf0','#00824a'];
-const HINT=['Autocollants espacés et plus transparents. Pour montrer une belle image.','Autocollants réguliers. L\'image est floutée sous chacun.','Très chargé et moins beau, mais le plus dur à effacer. Pour une preuve sensible.'];
-// pop : autocollants (gap et row espacements, a opacité). Sinon s taille du texte, gy interligne, d part de mots sombres, p force des mots clairs, w trame de fond, k lignes qui coupent le contenu
-const LV=[{pop:true,gap:2.6,row:3,a:.62,p:.32},{pop:true,gap:1.1,row:1.5,a:.88,p:.32},{s:.029,gy:2.15,d:.4,p:.38,w:.32,k:.6}];
+const HINT=['Autocollants espacés et plus transparents. Pour montrer une belle image.','Autocollants réguliers. L\'image est floutée sous chacun.','Toute l\'image est couverte : le plus dur à effacer. Pour une preuve sensible.'];
+// gap et row espacements, a opacité, z taille. hard : couvre toute l'image et varie chaque autocollant
+const LV=[{gap:2.6,row:3,a:.62,z:1},{gap:1.1,row:1.5,a:.88,z:1},{gap:1.3,row:1.9,a:.94,z:.8,hard:true}];
 const AREA=4e6,SIDE=8000,KEY='filigrane-v4'; // 4 millions de pixels au plus : une longue capture de téléphone reste lisible
 let o={name:'MON SERVEUR',link:'discord.gg/monserveur',force:1,color:COL[0],fmt:'png',date:true,mask:'sign'};
 try{const a=JSON.parse(localStorage.getItem('filigrane-v3')||localStorage.getItem('filigrane-v2')||localStorage.getItem('filigrane-v1')||'{}');for(const k of ['name','link','fmt','date'])if(k in a)o[k]=a[k];o={...o,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
@@ -134,14 +134,6 @@ const rng=a=>()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t
 const hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 const today=()=>new Date().toLocaleDateString('fr-FR');
 
-// Prépare une ondulation aléatoire, appliquée à l'identique à toutes les couches de texte
-function warper(R,S){
-  const wave=()=>{const f=6.28/(S*(.5+R()*.4)),h=6.28/(S*(.2+R()*.12)),p=R()*6.28,q=R()*6.28;return t=>Math.sin(t*f+p)*S*.009+Math.sin(t*h+q)*S*.002},u=wave(),v=wave();
-  return m=>{const {width:W,height:H}=m,a=mk(W,H),b=mk(W,H),x=a.getContext('2d'),y=b.getContext('2d');
-    for(let i=0;i<W;i+=2)x.drawImage(m,i,0,2,H,i,u(i),2,H);
-    for(let j=0;j<H;j+=2)y.drawImage(a,0,j,W,2,v(j),j,W,2);
-    return b};
-}
 // Masque une zone. Un vrai flou ou une vraie mosaïque garde une trace du texte et peut être inversé :
 // ici le motif est tiré au hasard, seules deux couleurs moyennes (fond et texte) viennent de l'image.
 function veil(g,r,W,H,S,id){
@@ -167,16 +159,6 @@ function veil(g,r,W,H,S,id){
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=`rgb(${bg.map(Math.round)})`;g.fillRect(x,y,w,h);
   g.imageSmoothingEnabled=r.s==='blur';g.drawImage(m,x,y,w,h);g.restore();
 }
-// Trouve les zones de contenu (forts contrastes locaux) et la hauteur habituelle du texte
-function content(g,W,H,S){
-  const C=4,nx=Math.ceil(W/C),ny=Math.ceil(H/C),p=g.getImageData(0,0,W,H).data,on=new Uint8Array(nx*ny),runs=[];
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let lo=255,hi=0;for(let b=0;b<=C;b+=2)for(let a=0;a<=C;a+=2){const v=p[(Math.min(H-1,j*C+b)*W+Math.min(W-1,i*C+a))*4+1];if(v<lo)lo=v;if(v>hi)hi=v}on[j*nx+i]=hi-lo>45}
-  for(let i=0;i<nx;i++)for(let j=0,n=0;j<=ny;j++)if(j<ny&&on[j*nx+i])n++;else{if(n>1)runs.push(n);n=0}
-  runs.sort((a,b)=>a-b);
-  const mask=mk(nx,ny),x=mask.getContext('2d'),I=x.createImageData(nx,ny);
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(on[j*nx+i])for(let a=-1;a<2;a++){const u=i+a,v=j;if(u>=0&&v>=0&&u<nx&&v<ny)I.data[(v*nx+u)*4+3]=255}
-  x.putImageData(I,0,0);return{mask,size:Math.max(12,Math.min(S*.05,(runs[runs.length>>1]||4)*C*1.1))};
-}
 // Un rendu utilise une dizaine de grands calques : on les libère tout de suite, sinon un gros lot sature la mémoire
 function render(it,img=it.img){
   const all=pool=[];let out;try{return out=compose(it,img)}finally{pool=null;for(const c of all)if(c!==out)c.width=0}
@@ -185,7 +167,7 @@ function render(it,img=it.img){
 const BOLT=[[.843,.375],[1.122,.375],[.905,.88],[1.375,.88],[.805,1.59],[.981,1.043],[.555,1.043]];
 const FAT='Fredoka,Geist,Arial,sans-serif';
 // Dessine un autocollant : éclair, nom bombé, ligne d'infos, contour blanc. Rend l'image et sa silhouette
-function sticker(fs,name,small){
+function sticker(fs,name,small,color){
   const fz=Math.max(9,fs*.3),pad=fs*.55,k=fs*1.18,rim=fs*.17,q=mk(1,1).getContext('2d');
   q.letterSpacing=fs*.05+'px';q.font=`700 ${fs}px ${FAT}`;const w1=q.measureText(name).width;q.letterSpacing='0px';q.font=`600 ${fz}px Geist,Arial,sans-serif`;const w2=small?q.measureText(small).width:0;
   const bx=pad-k*.42,by=pad-k*.24,tx=pad+k*1.12,W=tx+Math.max(w1,w2)+pad*1.5,H=pad*2+k*1.45,ty=pad+fs*.62,sy=pad+fs*1.4;
@@ -194,8 +176,8 @@ function sticker(fs,name,small){
   const word=(x,e)=>{x.letterSpacing=fs*.05+'px';x.font=`700 ${fs}px ${FAT}`;x.lineWidth=fs*.05+e*2;x.strokeText(name,tx,ty);x.fillText(name,tx,ty);x.letterSpacing='0px'};
   const star=x=>{const X=tx+Math.max(w1,w2)+pad*.75,Y=pad*.75,z=fs*.36;x.beginPath();x.moveTo(X,Y-z);for(const [a,b] of [[1,0],[0,1],[-1,0],[0,-1]])x.quadraticCurveTo(X+(a||b)*z*.12*(a?1:-1),Y+(b||-a)*z*.12*(b?1:1),X+a*z,Y+b*z);x.closePath();x.lineWidth=fs*.05;x.fill();x.stroke()};
   const back=layer(x=>{x.fillStyle=x.strokeStyle='#fff';bolt(x,rim);word(x,rim);x.fillRect(tx,ty-fs*.3,w1,fs*.6);x.fillRect(tx,ty,Math.min(w1,w2),small?sy-ty:0);if(small){x.beginPath();x.roundRect(tx-fs*.3,sy-fz*.85,w2+fs*.6,fz*1.7,fz*.85);x.fill()}star(x)});
-  const fat=layer(x=>{bolt(x,0);word(x,0)}),c=hex(o.color),rgb=(k,w)=>`rgb(${c.map(v=>Math.round(v*k*(1-w)+255*w))})`;
-  const pal=o.color===COL[0]?['#fff02a','#ffd500','#ffe600','#e09600']:[rgb(1,.3),rgb(1,0),rgb(1,.16),rgb(.55,0)];
+  const fat=layer(x=>{bolt(x,0);word(x,0)}),c=hex(color),rgb=(k,w)=>`rgb(${c.map(v=>Math.round(v*k*(1-w)+255*w))})`;
+  const pal=color===COL[0]?['#fff02a','#ffd500','#ffe600','#e09600']:[rgb(1,.3),rgb(1,0),rgb(1,.16),rgb(.55,0)];
   const paint=(x,m,f)=>{x.drawImage(m,0,0);x.globalCompositeOperation='source-in';x.fillStyle=f;x.fillRect(0,0,W,H)};
   const body=layer(x=>{const g=x.createLinearGradient(0,pad*.6,0,H-pad*.6);g.addColorStop(0,pal[0]);g.addColorStop(.55,pal[1]);g.addColorStop(1,pal[2]);paint(x,fat,g)});
   // Relief : bord sombre en bas à droite, reflet en haut à gauche
@@ -207,14 +189,31 @@ function sticker(fs,name,small){
     if(small){x.font=`600 ${fz}px Geist,Arial,sans-serif`;x.fillStyle='#b30d22';x.fillText(small,tx,sy)}});
   return{art,back,w:W,h:H};
 }
-// Pose les autocollants en quinconce. Sous chacun, l'image floutée remplace d'abord les vrais pixels
+// Pose le filigrane. Sous chaque marque, l'image floutée remplace d'abord les vrais pixels
 function stickers(g,dg,W,H,S,R,L,name,small,boost){
   const D=Math.hypot(W,H),t=mk(1,1).getContext('2d');t.font=`700 100px ${FAT}`;
-  const fs=Math.max(S*.03,Math.min(S*.075,S*.3/t.measureText(name).width*100))*(.95+R()*.1),k=sticker(fs,name,small);
-  const step=k.w+fs*L.gap,row=k.h+fs*L.row,ang=-(16+R()*6)*Math.PI/180,ox=R()*step,oy=R()*row;
-  const lay=im=>{const c=mk(W,H),x=c.getContext('2d');x.translate(W/2,H/2);x.rotate(ang);for(let y=-D/2-oy,i=0;y<D/2;y+=row,i++)for(let X=-D/2-ox-(i%2)*step/2;X<D/2;X+=step)x.drawImage(im,X,y);x.resetTransform();for(const r of boost)x.clearRect(r.x*W,r.y*H,r.w*W,r.h*H);return c};
-  const under=lay(k.back),x=under.getContext('2d');x.globalCompositeOperation='source-in';x.drawImage(dg,0,0);
-  g.drawImage(under,0,0);g.globalAlpha=L.a;g.drawImage(lay(k.art),0,0);g.globalAlpha=1;
+  const fs=Math.max(S*.03,Math.min(S*.075,S*.3/t.measureText(name).width*100))*L.z*(.95+R()*.1),yellow=COL[0],duo=[o.color,o.color===yellow?COL[1]:yellow];
+  const ks=(L.hard?duo:[o.color]).map(c=>sticker(fs,name,small,c)),k=ks[0],step=k.w+fs*L.gap,row=k.h+fs*L.row,ang=-(16+R()*6)*Math.PI/180;
+  const lay=f=>{const c=mk(W,H),x=c.getContext('2d');x.translate(W/2,H/2);x.rotate(ang);f(x);x.resetTransform();for(const r of boost)x.clearRect(r.x*W,r.y*H,r.w*W,r.h*H);return c};
+  const put=(back,art,a)=>{const x=back.getContext('2d');x.globalCompositeOperation='source-in';x.drawImage(dg,0,0);g.drawImage(back,0,0);g.globalAlpha=a;g.drawImage(art,0,0);g.globalAlpha=1};
+  if(L.hard){
+    // Fond : fines vagues qui coupent le texte, puis éclairs et étoiles tous différents
+    const ink=duo.map(c=>c===yellow?'#ffc400':c),seed=R()*2**32,w1=6.28/(S*(.35+R()*.2)),w2=6.28/(S*(.15+R()*.08)),A=S*.016,gap=S*.021,u=S*.062;
+    const deco=lay(x=>{
+      const q=rng(seed);x.lineJoin=x.lineCap='round';x.lineWidth=Math.max(1.2,S*.0026);x.rotate(-ang*2.2);
+      for(let y=-D/2-A,i=0;y<D/2+A;y+=gap*(.8+q()*.4),i++){x.strokeStyle=ink[i%2];x.beginPath();for(let X=-D/2;X<=D/2+8;X+=8)x.lineTo(X,y+Math.sin(X*w1+i*.09)*A+Math.sin(X*w2+i*.16)*A*.3);x.stroke()}
+      x.rotate(ang*2.2);
+      for(let y=-D/2,j=0;y<D/2;y+=u,j++)for(let X=-D/2+(j%2)*u/2;X<D/2;X+=u){
+        const z=u*(.34+q()*.2);x.save();x.translate(X+(q()-.5)*u*.3,y+(q()-.5)*u*.3);x.rotate((q()-.5)*.9);x.fillStyle=x.strokeStyle=ink[q()<.5?0:1];x.beginPath();
+        if(q()<.68){BOLT.forEach(([a,b],i)=>x[i?'lineTo':'moveTo']((a-.95)*z,(b-.95)*z));x.lineWidth=z*.17}
+        else{const s=z*.6;x.moveTo(0,-s);for(const [a,b] of [[s,0],[0,s],[-s,0],[0,-s]])x.quadraticCurveTo(0,0,a,b);x.lineWidth=z*.06}
+        x.closePath();x.fill();x.stroke();x.restore()}
+    }),copy=mk(W,H);copy.getContext('2d').drawImage(deco,0,0);put(copy,deco,.62);
+  }
+  const spots=[],ox=R()*step,oy=R()*row,j=v=>L.hard?(R()-.5)*v:0;
+  for(let y=-D/2-oy,i=0;y<D/2;y+=row,i++)for(let X=-D/2-ox-(i%2)*step/2,n=i;X<D/2;X+=step,n++)spots.push([X+k.w/2+j(fs),y+k.h/2+j(fs*.5),j(.12),1+j(.16),ks[n%ks.length]]);
+  const all=p=>lay(x=>{for(const [X,y,a,z,k] of spots){x.save();x.translate(X,y);x.rotate(a);x.scale(z,z);x.drawImage(k[p],-k.w/2,-k.h/2);x.restore()}});
+  put(all('back'),all('art'),L.a);
 }
 function compose(it,img){
   const {seed,id,hide,boost}=it,W=img.width,H=img.height,S=Math.min(Math.sqrt(W*H),1.5*Math.min(W,H)),R=rng(seed),L=LV[o.force];
@@ -231,47 +230,9 @@ function compose(it,img){
   // Calque unique des marques. Alpha : pixels d'origine supprimés. Rouge : force de la couleur posée
   const ink=v=>`rgb(${Math.round(255*Math.min(1,v))},0,0)`;
   const name=(o.name.trim()||'MON SERVEUR').toUpperCase(),parts=[name,o.link.trim(),id,'COPIE INTERDITE',o.date?today():''].filter(Boolean);
-  const ang=-(20+R()*10)*Math.PI/180*(R()<.5?-1:1),D=Math.hypot(W,H),font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,li=mk(W,H),l=li.getContext('2d');
-  if(L.pop){stickers(g,dg,W,H,S,R,L,name,parts.filter(p=>p!==name&&p!=='COPIE INTERDITE').join('  ·  '),boost);if(!boost.length)return base}
-  else armor();
-  function armor(){
-  let m=mk(W,H),big=mk(W,H);const t=m.getContext('2d'),b=big.getContext('2d'),bend=warper(R,S);
-  t.textBaseline=b.textBaseline='middle';b.textAlign='center';
-  const fs=Math.max(10,S*L.s*(.92+R()*.16));
-  t.save();t.translate(W/2,H/2);t.rotate(ang);
-  for(let y=-D/2,n=Math.floor(R()*4);y<D/2;y+=fs*L.gy*(.94+R()*.12),n++)
-    for(let x=-D/2-R()*fs*12;x<D/2;){const w=parts[n++%parts.length];t.font=font(fs*(.95+R()*.1),w===name?800:500);
-      // Mots sombres au trait, aussi foncés que le texte de la preuve : le contraste ne les sépare plus
-      if(R()<L.d){t.strokeStyle=ink(.6+R()*.35);t.lineWidth=Math.max(.9,fs*.036);t.strokeText(w,x,y)}else{t.fillStyle=ink(L.p*(.75+R()*.5));t.fillText(w,x,y)}
-      x+=t.measureText(w).width+fs*(1.1+R()*.5)}
-  t.restore();
-
-  // Grand tampon gravé : des lettres rayées laissent lire la preuve au travers. Répété sur les captures très longues
-  b.font=font(100);const bz=Math.min(76*W/b.measureText(name).width,S*.17),ba=ang*.5;
-  b.font=font(bz);b.lineWidth=Math.max(1.2,bz*.022);b.lineJoin='round';
-  const bw=b.measureText(name).width+bz*.5,sp=Math.max(4,bz*.085),ns=Math.max(1,Math.round(Math.max(W,H)/(1.5*Math.min(W,H))));
-  for(let i=0;i<ns;i++){
-    b.fillStyle=ink(L.p+.12);b.strokeStyle=ink(L.d?.9:.4);const u=(i+.5)/ns,X=W>H?W*u:W/2,Y=W>H?H/2:H*u;
-    b.save();b.translate(X,Y);b.rotate(ba);b.fillText(name,0,0);
-    b.globalCompositeOperation='destination-out';for(let y=-bz;y<bz;y+=sp)b.fillRect(-bw/2,y,bw,sp*.5);
-    b.globalCompositeOperation='source-over';b.strokeText(name,0,0);b.restore();
-    // Le petit texte s'écarte autour du tampon
-    t.save();t.globalCompositeOperation='destination-out';t.translate(X,Y);t.rotate(ba);t.beginPath();t.roundRect(-bw/2,-bz*.62,bw,bz*1.2,bz*.2);t.fill();t.restore();
-  }
-  m=bend(m);big=bend(big);
-
-  // Trame de fond : chaque vague a sa propre force, et tout le fond est touché
-  const waves=(x,a,st,A,lw,style)=>{const w1=6.28/(S*(.35+R()*.25)),w2=6.28/(S*(.13+R()*.08)),p=R()*6.28;x.save();x.translate(W/2,H/2);x.rotate(a);x.lineWidth=lw;
-    for(let y=-D/2-A,i=0;y<D/2+A;y+=st*(.8+R()*.4),i++){x.strokeStyle=style();x.beginPath();for(let X=-D/2;X<=D/2+6;X+=6)x.lineTo(X,y+Math.sin(X*w1+p+i*.09)*A+Math.sin(X*w2+i*.16)*A*.3);x.stroke()}x.restore()};
-  waves(l,-ang*.7,S*(.012+R()*.004),S*(.02+R()*.015),Math.max(.8,S*.0012),()=>ink(L.w*(.6+R()*.8)));
-  if(L.k){
-    // Là où il y a du texte, des lignes le coupent (couleur du fond) et le relient (couleur du texte)
-    const {mask,size}=content(g,W,H,S),kc=mk(W,H),kx=kc.getContext('2d');
-    for(const a of [ang*.55,-ang*1.1])waves(kx,a,size*L.k*2,size*.35,Math.max(1,size*.085),()=>ink(R()<.62?0:.8));
-    kx.globalCompositeOperation='destination-in';kx.imageSmoothingEnabled=true;kx.drawImage(mask,0,0,W,H);l.drawImage(kc,0,0);
-  }
-  l.drawImage(m,0,0);l.drawImage(big,0,0);
-  }
+  const font=(z,w=800)=>`${w} ${z}px Geist,Arial,sans-serif`,li=mk(W,H),l=li.getContext('2d');
+  stickers(g,dg,W,H,S,R,L,name,parts.filter(p=>p!==name&&p!=='COPIE INTERDITE').join('  ·  '),boost);
+  if(!boost.length&&!L.hard)return base;
 
   // Zones renforcées : microtexte serré dans un cadre arrondi
   l.textBaseline='middle';l.lineJoin='round';let q=0;
@@ -279,20 +240,20 @@ function compose(it,img){
     const X=r.x*W,Y=r.y*H,w=r.w*W,h=r.h*H,z=Math.max(9,Math.min(h*.3,S*.019)),P=new Path2D();P.roundRect(X,Y,w,h,Math.min(z*.8,w/2,h/2));
     l.save();l.globalCompositeOperation='destination-out';l.fill(P);l.restore();
     l.save();l.clip(P);
-    for(let y=Y+z*.7;y<Y+h+z;y+=z*1.3)for(let x=X-R()*z*8;x<X+w;){const p=parts[q++%parts.length];l.font=font(z,p===name?800:600);l.fillStyle=ink(L.p+R()*.35);l.fillText(p,x,y);x+=l.measureText(p).width+z*.6}
-    l.restore();l.strokeStyle=ink(.6);l.lineWidth=Math.max(1.5,S*.002);l.stroke(P);
+    for(let y=Y+z*.7;y<Y+h+z;y+=z*1.3)for(let x=X-R()*z*8;x<X+w;){const p=parts[q++%parts.length];l.font=font(z,p===name?800:600);l.fillStyle=ink(.5+R()*.35);l.fillText(p,x,y);x+=l.measureText(p).width+z*.6}
+    l.restore();l.strokeStyle=ink(.8);l.lineWidth=Math.max(1.5,S*.002);l.stroke(P);
   }
-  // Teinte et opacité locales variables : aucune valeur unique à inverser
+  // Opacité locale variable, et léger grain partout en Blindé : aucune valeur unique à inverser
   const vr=mk(9,9),vg=vr.getContext('2d'),vd=vg.createImageData(9,9);for(let i=0;i<81;i++){vd.data[i*4]=R()*255;vd.data[i*4+3]=255}vg.putImageData(vd,0,0);
   const vf=mk(W,H),vx=vf.getContext('2d',{willReadFrequently:true});vx.drawImage(vr,0,0,W,H);
 
   const px=c=>c.getContext('2d').getImageData(0,0,W,H).data,out=g.getImageData(0,0,W,H),P=out.data,Q=px(dg),M=px(li),V=px(vf);
-  const c=hex(o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
+  const c=hex(o.color===COL[0]?COL[1]:o.color),dk=c.map(v=>v*.8),lt=c.map(v=>v*.35+255*.65);
   for(let i=0;i<P.length;i+=4){
-    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,tone=L.pop?0:v*.09,z=L.pop?0:(R()-.5)*9;
+    const T=Q[i]*.3+Q[i+1]*.59+Q[i+2]*.11>125?dk:lt,v=V[i]/255,cov=M[i+3]/255,push=Math.min(.95,M[i]/255*(.82+v*.36))*cov,z=L.hard?(R()-.5)*9:0;
     for(let j=0;j<3;j++){
       let e=P[i+j]*(1-cov)+Q[i+j]*cov;      // pixels d'origine supprimés sous les marques
-      e+=(T[j]-e)*tone;e+=(T[j]-e)*push;P[i+j]=e+z;
+      e+=(T[j]-e)*push;P[i+j]=e+z;
     }
   }
   g.putImageData(out,0,0);return base;

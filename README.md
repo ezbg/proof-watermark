@@ -51,7 +51,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 | --- | --- |
 | **Discret** | Autocollants espacés et plus transparents, pour montrer une belle image |
 | **Soigné** | Autocollants éclair réguliers, le réglage par défaut |
-| **Blindé** | Très chargé, le plus dur à effacer, pour une preuve sensible |
+| **Blindé** | Autocollants jaunes et rouges, éclairs, étoiles et vagues sur toute l’image : le plus dur à effacer |
 
 ## Bon à savoir
 
@@ -69,7 +69,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 * Sous le filigrane, les pixels d'origine sont remplacés par une version très basse définition.
 * L'angle, la taille, la position et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
 * Dans un lot, seules quelques images restent décompressées en mémoire. Au delà de 1,5 Go, l'export est coupé en plusieurs ZIP.
-* En **Blindé**, des vagues fines et un léger bruit couvrent aussi le reste de l'image.
+* En **Blindé**, des vagues, des éclairs et des étoiles couvrent aussi le reste de l'image, avec un léger bruit.
 * Le flou et les pixels des masques sont tirés au hasard. Seules deux couleurs moyennes viennent de l'image, donc le texte masqué n'est plus dans le fichier exporté.
 * L'image est redessinée avant l'export, donc les métadonnées du fichier d'origine (EXIF, GPS) ne sont pas recopiées.
 * Les images sont réduites à 4 millions de pixels au total (2000 x 2000, ou environ 786 x 5092 pour une longue capture de téléphone) et 8000 pixels maximum sur le plus grand côté.
