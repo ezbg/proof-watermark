@@ -19,7 +19,7 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 ## Utilisation
 
 1. Télécharge le dépôt et ouvre [`index.html`](index.html), en gardant `ocr-fra.js` à côté.
-2. Ajoute le logo de ton serveur, son nom et ton lien officiel.
+2. Écris le nom de ton serveur et ton lien officiel. Le logo est facultatif.
 3. Ajoute tes images, puis clique sur **Détecter**.
 4. Clique sur **Tout masquer**, ou seulement sur les cases à cacher.
 5. **Relis l’image**, puis télécharge la.
@@ -49,11 +49,11 @@ Rien à installer, et aucune image n’est envoyée : tout se passe dans ton na
 
 | Style | Pour quoi |
 | --- | --- |
-| **Discret** | Autocollants espacés et plus transparents, pour montrer une belle image |
-| **Soigné** | Autocollants éclair réguliers, le réglage par défaut |
-| **Blindé** | Autocollants, petits logos, étoiles et vagues sur toute l’image : le plus dur à effacer |
+| **Discret** | Le plus léger, pour montrer une belle image |
+| **Soigné** | Bon équilibre entre lisibilité et protection |
+| **Blindé** | Toute l’image est couverte, le plus dur à effacer. Le réglage par défaut |
 
-Avec ton logo, le site enlève le fond, repère jusqu’à quatre couleurs et construit le filigrane avec. Si le détourage est raté, choisis **Rond**. Sans logo, le filigrane garde un éclair jaune et rouge.
+Avec ton logo, le site enlève le fond, repère jusqu’à quatre couleurs et construit le filigrane avec. Si le détourage est raté, choisis **Rond**. Sans logo, le filigrane est en texte seul : un grand tampon, du petit texte et des vagues.
 
 ## Bon à savoir
 
@@ -71,7 +71,7 @@ Avec ton logo, le site enlève le fond, repère jusqu’à quatre couleurs et co
 * Sous le filigrane, les pixels d'origine sont remplacés par une version très basse définition.
 * L'angle, la taille, la position et le numéro changent d'une image à l'autre, mais une même image garde toujours le même motif sur ton appareil.
 * Dans un lot, seules quelques images restent décompressées en mémoire. Au delà de 1,5 Go, l'export est coupé en plusieurs ZIP.
-* En **Blindé**, des vagues, des éclairs et des étoiles couvrent aussi le reste de l'image, avec un léger bruit.
+* En **Blindé**, tout le reste de l'image est couvert aussi, avec un léger bruit.
 * Le flou et les pixels des masques sont tirés au hasard. Seules deux couleurs moyennes viennent de l'image, donc le texte masqué n'est plus dans le fichier exporté.
 * L'image est redessinée avant l'export, donc les métadonnées du fichier d'origine (EXIF, GPS) ne sont pas recopiées.
 * Les images sont réduites à 4 millions de pixels au total (2000 x 2000, ou environ 786 x 5092 pour une longue capture de téléphone) et 8000 pixels maximum sur le plus grand côté.
